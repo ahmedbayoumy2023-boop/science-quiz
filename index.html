@@ -54,7 +54,7 @@ button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;t
 .msg{min-height:26px;margin-top:10px;font-weight:800;font-size:19px;text-align:center}
 .center{text-align:center}
 .big{font-size:clamp(80px,22vw,140px);line-height:1;font-weight:800;color:var(--bg);margin:14px 0 6px}
-.wa{display:block;width:100%;margin-top:16px;background:#25d366;color:#04210f;font-size:19px;font-weight:800;text-decoration:none;line-height:56px;border-radius:16px}
+.wa{display:block;width:100%;margin-top:16px;background:#25d366;color:#04210f;font-size:19px;font-weight:800;text-decoration:none;line-height:1.3;padding:16px 12px;border-radius:16px}
 .again{width:100%;margin-top:10px;background:#fff;border:2px solid var(--line);color:var(--ink);font-weight:700}
 .list{list-style:none;padding:0;margin-top:20px;display:grid;gap:8px;text-align:left}
 @media(min-width:700px){.list{grid-template-columns:1fr 1fr}}
@@ -82,6 +82,10 @@ button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;t
 .nm{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:52px;color:var(--ink);font-size:17px}
 .nm small{color:var(--soft);font-size:14px;flex:none}
 .hint{margin-top:14px;font-size:14px;color:var(--soft);text-align:center}
+.trial{margin:6px 0 2px;padding:8px 12px;border-radius:12px;background:#fff6d6;color:#5a4500;font-weight:800;font-size:15px;text-align:center}
+.promo{margin-top:16px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#2350e6,#5b7cff);color:#fff;text-align:left}
+.promo b{font-size:20px}.promo ul{margin:8px 0 0;padding-left:20px;line-height:1.7}
+.call{display:block;line-height:52px;text-decoration:none;font-size:18px}
 .load{flex:1;display:grid;place-items:center;color:var(--soft);font-weight:700}
 .spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--bg);border-radius:50%;animation:s 0.8s linear infinite;margin:0 auto 12px}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -151,13 +155,56 @@ const KEY = new URLSearchParams(location.search).get("k");
 const devId = () => { let d = store.get("dev", ""); if (!d) { d = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join(""); store.set("dev", d); } return d; };
 const signedIn = () => { const a = store.get("auth", null), me = store.get("student", null); return a && a.k && me && me.name ? me : null; };
 function cleanUrl() { if (KEY) history.replaceState(null, "", location.pathname + (DEEP ? "?quiz=" + encodeURIComponent(DEEP) : "")); }
+/* anyone without a link can try FREE_TRIES quizzes, then sees an invitation to contact Dr. Amna */
+const FREE_TRIES = 2;
+const CLASSES = ["Primary 4", "Primary 5", "Primary 6", "Prep 1", "Prep 2", "Prep 3"];
+const guest = () => signedIn() ? null : store.get("guest", null);
+const who = () => signedIn() || guest();
+const triesLeft = () => Math.max(0, FREE_TRIES - (store.get("gtries", 0) || 0));
 function needLink(msg) {
   view = "name";
   titleEl.textContent = "Science Quiz";
-  app.innerHTML = `<div class="wrap center"><h2>${msg ? "Sorry" : "Welcome!"}</h2>
-    <p style="margin-top:10px">${msg || "This app opens with your own link from Dr. Amna."}</p>
-    <p style="color:var(--soft);margin-top:10px">Ask Dr. Amna to send you your link and password on WhatsApp.</p>
-    <p dir="rtl" style="color:var(--soft);margin-top:14px">اطلب من د. آمنة تبعتلك اللينك بتاعك والباسورد على واتساب.</p></div>`;
+  const g = store.get("guest", null);
+  app.innerHTML = `<div class="wrap">
+    <h2>${msg ? "Sorry" : "Welcome!"}</h2>
+    ${msg ? `<p style="margin-top:6px;font-weight:700">${esc(msg)}</p>` : ""}
+    <p style="color:var(--soft);margin-top:6px">Try ${FREE_TRIES} science quizzes for free with Dr. Amna.</p>
+    ${g ? `<button class="go" id="cont">Continue as ${esc(g.name.split(" ")[0])}</button>` : `<form id="f">
+      <label for="nm">Your name</label>
+      <input id="nm" autocomplete="name" placeholder="e.g. Mohamed Ahmed">
+      <label for="cl">Class</label>
+      <select id="cl"><option value="">Choose your class</option>${CLASSES.map(c => `<option>${c}</option>`).join("")}</select>
+      <button class="go" id="gobtn" disabled>Start free quizzes</button>
+    </form>`}
+    <p class="hint">Dr. Amna's student? Open your own link from her WhatsApp message.</p>
+    <p class="hint" dir="rtl">لو انت طالب مع د. آمنة، افتح اللينك بتاعك من رسالتها على واتساب.</p></div>`;
+  const c = document.getElementById("cont"); if (c) c.onclick = home;
+  const f = document.getElementById("f");
+  if (f) {
+    const nm = document.getElementById("nm"), cl = document.getElementById("cl"), btn = document.getElementById("gobtn");
+    const check = () => btn.disabled = nm.value.trim().length < 3 || !cl.value;
+    nm.addEventListener("input", check); cl.addEventListener("change", check);
+    f.addEventListener("submit", e => { e.preventDefault(); store.set("guest", {name: nm.value.trim().replace(/\s+/g, " "), cls: cl.value}); home(); });
+  }
+}
+/* free trial finished: invitation to join Dr. Amna's classes */
+function promo() {
+  view = "promo";
+  titleEl.textContent = "Science Quiz";
+  const g = guest() || {name: "", cls: ""}, ph = String(store.get("dphone", "") || "").replace(/\D/g, "");
+  const text = `Hello Dr. Amna 👋\nI tried the Science Quiz app and I'd like to join your science classes.\nName: ${g.name}\nClass: ${g.cls}\n\nأهلاً د. آمنة، جربت برنامج الكويزات وعايز أشترك في حصص الساينس.`;
+  app.innerHTML = `<div class="wrap center">
+    <p style="font-size:64px;line-height:1;margin-top:6px">🎉</p>
+    <h2>Well done${g.name ? ", " + esc(g.name.split(" ")[0]) : ""}!</h2>
+    <p style="font-weight:700">You finished your ${FREE_TRIES} free quizzes.</p>
+    <div class="promo">
+      <b>Join Dr. Amna's Science classes</b>
+      <ul><li>All the quizzes, every week</li><li>Your own account and scores</li><li>Follow-up with your parents</li></ul>
+    </div>
+    <p dir="rtl" style="color:var(--soft);margin-top:10px">خلصت الكويزين المجانيين 👏 اشترك مع د. آمنة في حصص الساينس وخد كل الكويزات. كلمها دلوقتي!</p>
+    ${ph ? `<a class="wa" href="https://wa.me/${ph}?text=${encodeURIComponent(text)}">💬 Message Dr. Amna on WhatsApp</a>
+    <a class="again call" href="tel:+${ph}">📞 Call Dr. Amna</a>` : ""}
+    <p class="hint">Already her student? Open your own link from her message.</p></div>`;
 }
 function signIn(next) {
   if (!KEY) return needLink();
@@ -199,7 +246,8 @@ function signIn(next) {
 function home() {
   if (KEY && (store.get("auth", {}).k !== KEY)) return signIn(home);
   cleanUrl();
-  if (!signedIn()) return needLink();
+  if (!who()) return needLink();
+  if (guest() && !triesLeft()) return promo();
   view = "home";
   titleEl.textContent = "Science Quiz";
   flushOutbox();
@@ -207,6 +255,7 @@ function home() {
   if (cached) renderHome(cached); else if (!app.querySelector(".cards")) loading();
   fetch(`${API}?api=list`).then(r => r.json()).then(d => {
     if (!d.quizzes) throw 0;
+    if (d.phone) store.set("dphone", d.phone);
     const same = JSON.stringify(d) === JSON.stringify(cached);
     store.set("cList", d);
     prefetch(d.quizzes);
@@ -235,7 +284,7 @@ function prefetch(list) {
 }
 
 function renderHome(d) {
-    const me = store.get("student", {name: ""});
+    const me = who() || {name: ""}, g = guest();
     if (view !== "home") return;
     const done = attempts();
     const list = d.quizzes || [];
@@ -243,6 +292,7 @@ function renderHome(d) {
     app.innerHTML = `
       <div class="wrap">
         <div class="hi"><h2>Hi, ${esc(me.name.split(" ")[0])}!</h2></div>
+        ${g ? `<p class="trial">🎁 Free trial: ${triesLeft()} of ${FREE_TRIES} quizzes left</p>` : ""}
         <p style="color:var(--soft)">${firstNew ? "Choose a quiz. The newest one is on top." : "You did all the quizzes. You can try any of them again."}</p>
         <div class="cards">${list.map(q => {
           const r = done[q.id];
@@ -264,8 +314,10 @@ function offline(retry) {
 
 /* ---------- one quiz ---------- */
 function openQuiz(id) {
-  const me = store.get("student", null);
-  if (!signedIn() || (KEY && store.get("auth", {}).k !== KEY)) return signIn(() => openQuiz(id));
+  if (KEY && store.get("auth", {}).k !== KEY) return signIn(() => openQuiz(id));
+  const me = who();
+  if (!me) return needLink();
+  if (guest() && !triesLeft()) return promo();
   view = "quiz";
   const cached = store.get("cQuiz_" + id, null);
   const net = fetch(`${API}?api=quiz&quiz=${encodeURIComponent(id)}`).then(r => r.json()).then(d => { if (d.questions || d.closed) store.set("cQuiz_" + id, d); return d; });
@@ -277,6 +329,7 @@ function openQuiz(id) {
     if (d.closed) { app.innerHTML = `<div class="wrap"><h2>Quiz closed</h2><p>This quiz is not open now.</p><button class="again" id="bk">Back to quizzes</button></div>`; document.getElementById("bk").onclick = home; return; }
     if (!d.questions || !d.questions.length) { app.innerHTML = `<div class="wrap"><h2>No questions yet</h2><button class="again" id="bk">Back to quizzes</button></div>`; document.getElementById("bk").onclick = home; return; }
     CONFIG = {id: String(id), title: d.title, seconds: d.seconds || 20, doctorPhone: d.phone || ""};
+    if (d.phone) store.set("dphone", d.phone);
     QUESTIONS = d.questions;
     const r = attempts()[CONFIG.id];
     app.innerHTML = `
@@ -364,7 +417,8 @@ function finish() {
   view = "result";
   const n = st.qs.length, pct = Math.round(st.score / n * 100);
   const all = attempts(); const prev = (all[CONFIG.id] || []).slice(); all[CONFIG.id] = prev.concat([{score: st.score, total: n, at: Date.now()}]); store.set("attempts", all);
-  const hist = all[CONFIG.id];
+  const hist = all[CONFIG.id], g = guest();
+  if (g) store.set("gtries", (store.get("gtries", 0) || 0) + 1);
   const praise = pct >= 90 ? "Excellent! Well done" : pct >= 75 ? "Very good, keep it up" : pct >= 50 ? "Good, revise a little more" : "Study again and try harder";
   const text = `Name: ${st.name}${st.cls ? "\nClass: " + st.cls : ""}\n${CONFIG.title}\nScore: ${st.score} / ${n} (${pct}%)`;
   const wa = "https://wa.me/" + CONFIG.doctorPhone.replace(/\D/g, "") + "?text=" + encodeURIComponent(text);
@@ -375,17 +429,18 @@ function finish() {
       <p style="font-size:20px;font-weight:700">${pct}% · ${praise}</p>
       ${prev.length ? `<p style="margin-top:14px;font-weight:700">Old and new scores</p><div class="chips" style="justify-content:center">${chips(hist)}</div>` : ""}
       <p id="saved" style="margin-top:12px;color:var(--soft)">Saving your score...</p>
-      ${CONFIG.doctorPhone ? `<a class="wa" href="${wa}">Send my score to Dr. Amna on WhatsApp</a>` : ""}
-      <button class="go" id="again">Try this quiz again</button>
+      ${CONFIG.doctorPhone && !g ? `<a class="wa" href="${wa}">Send my score to Dr. Amna on WhatsApp</a>` : ""}
+      ${g && !triesLeft() ? `<button class="go" id="join">🎁 What's next? Join Dr. Amna</button>` : `${g ? `<p class="trial" style="margin-top:12px">Free trial: ${triesLeft()} of ${FREE_TRIES} quizzes left</p>` : ""}<button class="go" id="again">Try this quiz again</button>`}
       <button class="again" id="bk">Back to quizzes</button>
     </div>
     <ul class="list">${st.log.map(l => `<li class="${l.ok ? "" : "w"}">${l.ok ? "✔" : "✘"} ${esc(l.q)}<small>${l.ok ? "" : "Your answer: " + esc(l.chosen ?? "no answer") + " · "}Correct: ${esc(l.right)}</small></li>`).join("")}</ul>`;
   document.getElementById("bk").onclick = home;
-  document.getElementById("again").onclick = () => openQuiz(CONFIG.id);
-  const res = {k: store.get("auth", {}).k, dev: devId(), attempt: hist.length, quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
+  const ag = document.getElementById("again"); if (ag) ag.onclick = () => openQuiz(CONFIG.id);
+  const jn = document.getElementById("join"); if (jn) jn.onclick = promo;
+  const res = {guest: !!g, k: g ? "" : store.get("auth", {}).k, dev: devId(), attempt: hist.length, quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
   const el = document.getElementById("saved");
   fetch(API, {method: "POST", body: JSON.stringify(res)})
-    .then(r => r.json()).then(d => { if (d.error === "auth") { el.textContent = "Not sent: this phone is not linked any more. Ask Dr. Amna for a new link."; el.style.color = "var(--bad)"; store.set("auth", null); return; } if (!d.ok) throw 0; el.textContent = "Your score was sent to Dr. Amna ✔"; el.style.color = "var(--ok)"; })
+    .then(r => r.json()).then(d => { if (d.error === "auth") { el.textContent = "Not sent: this phone is not linked any more. Ask Dr. Amna for a new link."; el.style.color = "var(--bad)"; store.set("auth", null); return; } if (!d.ok) throw 0; el.textContent = g ? "Your score was saved ✔" : "Your score was sent to Dr. Amna ✔"; el.style.color = "var(--ok)"; })
     .catch(() => {
       /* no internet: keep it on the phone and send it later automatically */
       store.set("outbox", store.get("outbox", []).concat([res]));

@@ -20,6 +20,11 @@ function doPost(e) {
     if (body.action === 'newpass') return json_(teacherAction_(body));
     if (body.action === 'login') return json_(login_(body));
     if (body.quiz === undefined || body.score === undefined) return json_({ok: false, error: 'unknown'});
+    /* free trial (no link): saved in the Guests tab, so Dr. Amna sees who tried the app */
+    if (body.guest) {
+      tab_('Guests', ['Time', 'Name', 'Class', 'Quiz', 'Score', 'Total', 'Phone ID']).appendRow([new Date(), String(body.name || '').slice(0, 80), String(body.cls || '').slice(0, 40), String(body.quiz).slice(0, 10), Number(body.score) || 0, Number(body.total) || 0, String(body.dev || '').slice(0, 40)]);
+      return json_({ok: true});
+    }
     /* a score is saved only from the phone that opened the student's own link */
     const me = byCode_(body.k);
     if (!me || !body.dev || me.dev.split(',').indexOf(String(body.dev)) < 0) return json_({ok: false, error: 'auth'});
