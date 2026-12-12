@@ -145,7 +145,7 @@ function drawPay(top) {
       <button class="act" id="sess">+ Session today${cls ? " · " + esc(cls) : ""}</button>
     </div>
     <p class="err" id="perr"></p>
-    ${roster.length ? list.map((x, i) => `<div class="row ${x.due ? "miss" : ""}"><div class="who"><b>${esc(x.name)}</b><small>${esc(x.cls || "")}${x.cls ? " · " : ""}${x.count ? "Paid " + fmtD(x.lastPay) + " · " + x.n + " of 8 sessions" : "Not paid yet"}</small></div>${x.due ? `<button class="paybtn" data-i="${i}">Paid ✓</button>` : `<span class="chip last">${Math.max(0, 8 - x.n)} left</span>`}</div>`).join("") : `<p class="empty">Add your students' names in the Google Sheet (Students tab) first.</p>`}
+    ${roster.length ? list.map((x, i) => `<div class="row ${x.due ? "miss" : ""}"><div class="who"><b>${esc(x.name)}</b><small>${esc(x.cls || "")}${x.cls ? " · " : ""}${x.count ? "Paid " + fmtD(x.lastPay) + " · " + x.n + " of 8 sessions" : "Not paid yet"}</small></div>${x.due ? `<button class="paybtn" data-i="${i}">Mark paid</button>` : `<span class="chip last">${Math.max(0, 8 - x.n)} left</span>`}</div>`).join("") : `<p class="empty">Add your students' names in the Google Sheet (Students tab) first.</p>`}
     <p class="note">Press "+ Session today" after each class. After 8 sessions the student shows in red as "must pay". Press "Paid ✓" when they pay. Everything is saved in the Google Sheet (Payments and Sessions tabs).</p>`;
   const sr = document.getElementById("sr");
   sr.oninput = () => { search = sr.value; const pos = sr.selectionStart; draw(); const n = document.getElementById("sr"); n.focus(); n.setSelectionRange(pos, pos); };
