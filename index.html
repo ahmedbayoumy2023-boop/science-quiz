@@ -164,11 +164,11 @@ function register() {
 function askName(next) {
   view = "name";
   titleEl.textContent = "Science Quiz";
+  const cached = store.get("cStudents", null);
+  const net = fetch(`${API}?api=students`).then(r => r.json()).then(d => { store.set("cStudents", d.students || []); return d.students || []; });
+  if (cached && cached.length) { pickName(cached, next); net.catch(() => {}); return; }
   loading();
-  fetch(`${API}?api=students`).then(r => r.json()).then(d => {
-    const list = (d.students || []);
-    list.length ? pickName(list, next) : typeName(next);
-  }).catch(() => typeName(next));
+  net.then(list => list.length ? pickName(list, next) : typeName(next)).catch(() => typeName(next));
 }
 
 function pickName(list, next) {
@@ -229,8 +229,38 @@ function home() {
   register();
   view = "home";
   titleEl.textContent = "Science Quiz";
-  if (!app.querySelector(".cards")) loading();
+  flushOutbox();
+  const cached = store.get("cList", null);
+  if (cached) renderHome(cached); else if (!app.querySelector(".cards")) loading();
   fetch(`${API}?api=list`).then(r => r.json()).then(d => {
+    if (!d.quizzes) throw 0;
+    const same = JSON.stringify(d) === JSON.stringify(cached);
+    store.set("cList", d);
+    prefetch(d.quizzes);
+    if (view === "home" && !same) renderHome(d);
+  }).catch(() => { if (!cached) offline(home); });
+}
+
+let flushing = false;
+function flushOutbox() {
+  const box = store.get("outbox", []);
+  if (!box.length || flushing) return;
+  flushing = true;
+  const res = box[0];
+  fetch(API, {method: "POST", body: JSON.stringify(res)}).then(r => r.json()).then(d => {
+    if (!d.ok) throw 0;
+    store.set("outbox", store.get("outbox", []).slice(1)); flushing = false; flushOutbox();
+  }).catch(() => { flushing = false; });
+}
+window.addEventListener("online", flushOutbox);
+
+/* keeps every open quiz on the phone, so it opens at once (even offline) */
+function prefetch(list) {
+  list.forEach(q => fetch(`${API}?api=quiz&quiz=${encodeURIComponent(q.id)}`).then(r => r.json()).then(d => { if (d.questions || d.closed) store.set("cQuiz_" + q.id, d); }).catch(() => {}));
+}
+
+function renderHome(d) {
+    const me = store.get("student", {name: ""});
     if (view !== "home") return;
     const done = attempts();
     const list = d.quizzes || [];
@@ -251,7 +281,6 @@ function home() {
     document.getElementById("chg").onclick = () => askName(home);
     app.querySelectorAll(".card").forEach(c => c.onclick = () => { goFull(); openQuiz(c.dataset.id); });
     showInstall();
-  }).catch(() => offline(home));
 }
 
 function offline(retry) {
@@ -263,8 +292,13 @@ function offline(retry) {
 function openQuiz(id) {
   const me = store.get("student", null);
   if (!me || !me.name) return askName(() => openQuiz(id));
-  view = "quiz"; loading();
-  fetch(`${API}?api=quiz&quiz=${encodeURIComponent(id)}`).then(r => r.json()).then(d => {
+  view = "quiz";
+  const cached = store.get("cQuiz_" + id, null);
+  const net = fetch(`${API}?api=quiz&quiz=${encodeURIComponent(id)}`).then(r => r.json()).then(d => { if (d.questions || d.closed) store.set("cQuiz_" + id, d); return d; });
+  if (cached) { show(cached); net.catch(() => {}); return; }
+  loading();
+  net.then(show).catch(() => offline(() => openQuiz(id)));
+  function show(d) {
     titleEl.textContent = d.title;
     if (d.closed) { app.innerHTML = `<div class="wrap"><h2>Quiz closed</h2><p>This quiz is not open now.</p><button class="again" id="bk">Back to quizzes</button></div>`; document.getElementById("bk").onclick = home; return; }
     if (!d.questions || !d.questions.length) { app.innerHTML = `<div class="wrap"><h2>No questions yet</h2><button class="again" id="bk">Back to quizzes</button></div>`; document.getElementById("bk").onclick = home; return; }
@@ -290,7 +324,7 @@ function openQuiz(id) {
       st = {name: me.name, cls: me.cls, qs: shuffle(QUESTIONS).map(x => ({q: x.q, o: shuffle(x.c.map(t => ({t, ok: t === x.a})))})), i: 0, score: 0, log: []};
       ask();
     };
-  }).catch(() => offline(() => openQuiz(id)));
+  }
 }
 
 function ask() {
@@ -376,17 +410,13 @@ function finish() {
   document.getElementById("again").onclick = () => openQuiz(CONFIG.id);
   const res = {attempt: hist.length, quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
   const el = document.getElementById("saved");
-  const send = () => {
-    el.textContent = "Saving your score..."; el.style.color = "var(--soft)";
-    fetch(API, {method: "POST", body: JSON.stringify(res)})
-      .then(r => r.json()).then(d => { if (!d.ok) throw 0; el.textContent = "Your score was sent to Dr. Amna ✔"; el.style.color = "var(--ok)"; })
-      .catch(() => {
-        el.textContent = "Could not save. Check your internet and try again."; el.style.color = "var(--bad)";
-        const r = document.createElement("button"); r.className = "again"; r.textContent = "Retry sending";
-        r.onclick = () => { r.remove(); send(); }; el.after(r);
-      });
-  };
-  send();
+  fetch(API, {method: "POST", body: JSON.stringify(res)})
+    .then(r => r.json()).then(d => { if (!d.ok) throw 0; el.textContent = "Your score was sent to Dr. Amna ✔"; el.style.color = "var(--ok)"; })
+    .catch(() => {
+      /* no internet: keep it on the phone and send it later automatically */
+      store.set("outbox", store.get("outbox", []).concat([res]));
+      el.textContent = "Saved on your phone. It will be sent to Dr. Amna when you are online."; el.style.color = "var(--soft)";
+    });
 }
 
 /* refresh the list whenever the app comes back to the screen */
