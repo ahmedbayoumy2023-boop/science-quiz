@@ -16,7 +16,7 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'results') return json_(getResults(body.pin));
-    if (body.action === 'pay' || body.action === 'session' || body.action === 'student' || body.action === 'delstudent' || body.action === 'attend') return json_(teacherAction_(body));
+    if (body.action === 'pay' || body.action === 'session' || body.action === 'student' || body.action === 'delstudent' || body.action === 'attend' || body.action === 'group' || body.action === 'delgroup') return json_(teacherAction_(body));
     if (body.action === 'register') return json_(addStudent_(body.name, body.cls));
     if (body.quiz === undefined || body.score === undefined) return json_({ok: false, error: 'unknown'});
     saveResult(body);
@@ -162,6 +162,7 @@ function getResults(pin) {
   return {ok: true, titles: titles, students: getStudents_(),
     payments: readTab_('Payments', ['Time', 'Name', 'Class', 'Amount', 'Note']).map(function (r) { return {t: r[0] instanceof Date ? r[0].getTime() : 0, name: String(r[1]), cls: String(r[2]), amount: String(r[3]), note: String(r[4])}; }),
     sessions: readTab_('Sessions', ['Time', 'Class', 'Group', 'Count', 'Student']).map(function (r) { return {t: r[0] instanceof Date ? r[0].getTime() : 0, cls: String(r[1]), group: String(r[2] || ''), n: Number(r[3]) || 1, name: String(r[4] || '')}; }),
+    groups: tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3']).getDataRange().getDisplayValues().map(function (r, i) { return {row: i + 1, cls: String(r[0]).trim(), grp: grpName_(r)}; }).slice(1).filter(function (g) { return g.cls; }),
     attendance: readTab_('Attendance', ['Time', 'Class', 'Group', 'Name', 'Status', 'Note']).slice(-3000).map(function (r) { return {t: r[0] instanceof Date ? r[0].getTime() : 0, name: String(r[3]), present: String(r[4]) === 'Present', note: String(r[5] || '')}; }),
     rows: rows.filter(function (r) { return r[2]; }).map(function (r) {
       return {t: r[0] instanceof Date ? r[0].getTime() : String(r[0]), quiz: String(r[1]), name: String(r[2]), cls: String(r[3]), score: Number(r[4]), total: Number(r[5])};
@@ -242,6 +243,10 @@ function tab_(name, header) {
 function readTab_(name, header) {
   return tab_(name, header).getDataRange().getValues().slice(1).filter(function (r) { return r[0] !== ''; });
 }
+/** "Sat 4:00 pm - 6:00 pm & Tue 5:00 pm - 6:00 pm" (1 to 3 days a week) */
+function grpName_(r) {
+  return [r[1], r[2], r[3]].map(function (x) { return String(x || '').trim(); }).filter(String).join(' & ');
+}
 function teacherAction_(b) {
   const real = String(sheet_('Settings').getRange('H8').getDisplayValue() || '').trim();
   if (!real || String(b.pin || '').trim() !== real) return {ok: false, error: 'wrong'};
@@ -256,6 +261,16 @@ function teacherAction_(b) {
     }
     if (b.action === 'student') saveStudent_(b);
     if (b.action === 'delstudent') delStudent_(b);
+    if (b.action === 'group') {
+      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3']);
+      const sl = (b.slots || []).slice(0, 3).map(function (x) { return String(x || '').slice(0, 40); });
+      while (sl.length < 3) sl.push('');
+      g.appendRow([String(b.cls || '').slice(0, 40)].concat(sl));
+    }
+    if (b.action === 'delgroup') {
+      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3']), row = Number(b.row) || 0;
+      if (row > 1 && String(g.getRange(row, 1).getDisplayValue()) === String(b.cls) && grpName_(g.getRange(row, 1, 1, 4).getDisplayValues()[0]) === String(b.grp)) g.deleteRow(row);
+    }
     if (b.action === 'attend') {
       /* one session for the group + one attendance row per student */
       const now = new Date(), cls = String(b.cls || '').slice(0, 40), grp = String(b.group || '').slice(0, 40);
