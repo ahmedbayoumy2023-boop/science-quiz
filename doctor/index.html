@@ -110,12 +110,13 @@ const filt = x => (!cls || x.cls === cls) && (!grp || grpsOf(x).includes(grp));
 /* every class + group time, e.g. "Prep 1 · Sat 4:00 pm" */
 function groupList() {
   const m = new Map();
-  (D.groups || []).forEach(g => { const k = g.cls + "|" + g.grp; if (!m.has(k)) m.set(k, {cls: g.cls, grp: g.grp, n: 0, row: g.row}); });
+  (D.groups || []).forEach(g => { const k = g.cls + "|" + g.grp; if (!m.has(k)) m.set(k, {cls: g.cls, grp: g.grp, n: 0, row: g.row, name: g.name || ""}); });
   D.students.forEach(x => { const gs = grpsOf(x); (gs.length ? gs : [""]).forEach(g => { const k = x.cls + "|" + g; if (!m.has(k)) m.set(k, {cls: x.cls, grp: g, n: 0}); m.get(k).n++; }); });
   const DO = d => DAYS.indexOf(d.split(" ")[0]), TO = d => TIMES.indexOf(d.split(" ").slice(1, 3).join(" "));
   return [...m.values()].sort((a, b) => (CLASSES.indexOf(a.cls) - CLASSES.indexOf(b.cls)) || (DO(a.grp) - DO(b.grp)) || (TO(a.grp) - TO(b.grp)));
 }
-const gLabel = g => [g.cls, g.grp || "no time yet"].filter(Boolean).join(" · ");
+const gName = (c, g) => { const x = (D && D.groups || []).find(y => y.cls === c && y.grp === g); return x && x.name || ""; };
+const gLabel = g => gName(g.cls, g.grp) ? `${gName(g.cls, g.grp)} · ${g.cls}` : [g.cls, g.grp || "no time yet"].filter(Boolean).join(" · ");
 function filters(noSearch) {
   const gl = groupList();
   return `${noSearch ? "" : `<input id="sr" placeholder="🔍 Search a name" value="${esc(search)}" style="margin-top:4px">`}
@@ -204,6 +205,7 @@ function go(m, opts) {
 function back() {
   const p = stack.pop();
   if (!p) return;
+  editGroup = null; newGroup = false;
   mode = p.mode; cls = p.cls; grp = p.grp; sendOpen = p.sendOpen; search = ""; showForm = false; editing = null; attSent = null;
   draw(); window.scrollTo(0, 0);
 }
@@ -215,6 +217,7 @@ function draw() {
   if (mode === "add" && editing) { ttl.textContent = "Edit student"; }
   else if (mode === "qone") ttl.textContent = qStudent;
   else if (mode === "qstu" && grp) ttl.textContent = "Quizzes · " + cls;
+  else if (mode === "groups" && editGroup) ttl.textContent = "Edit group";
   else ttl.textContent = mode === "att" && cls ? "Attendance · " + cls : mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
   const top = "";
   mode === "home" ? drawHome() : mode === "free" ? drawFree() : mode === "freeset" ? drawFreeSet() : mode === "attg" ? drawAttGroups() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizMenu() : mode === "qlist" ? drawQuizList() : mode === "qgrp" ? drawQuizGroups() : mode === "qstu" ? drawQuizStudents() : mode === "qone" ? drawQuizOne() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
@@ -246,7 +249,7 @@ function drawQuizMenu() {
 }
 function drawQuizGroups() {
   const gl = groupList().filter(g => g.grp);
-  app.innerHTML = `<div class="menu">${gl.map((g, i) => `<button class="mbtn" data-qg="${i}"><span class="mi">🕒</span><span><b>${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}</small></span><span class="go2">›</span></button>`).join("") || `<p class="empty">No groups yet.</p>`}</div>`;
+  app.innerHTML = `<div class="menu">${gl.map((g, i) => `<button class="mbtn" data-qg="${i}"><span class="mi">🕒</span><span><b>${g.name ? esc(g.name) + " · " : ""}${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}</small></span><span class="go2">›</span></button>`).join("") || `<p class="empty">No groups yet.</p>`}</div>`;
   app.querySelectorAll("[data-qg]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.qg]; go("qstu", {cls: g.cls, grp: g.grp}); });
 }
 /* last try of each quiz for one student */
@@ -295,7 +298,7 @@ function drawQuizList() {
     return `<button class="mbtn" data-qi="${esc(id)}"><span class="mi">📝</span><span><b>${esc(D.titles[id] || "Quiz " + id)}</b><small>${n} solved${D.students.length ? ` · ${Math.max(0, D.students.length - n)} not yet` : ""}</small></span><span class="go2">›</span></button>`; }).join("") || `<p class="empty">No quizzes yet.</p>`}</div>`;
   app.querySelectorAll("[data-qi]").forEach(b => b.onclick = () => { sel = b.dataset.qi; go("quizr", {cls: "", grp: ""}); });
 }
-let newGroup = false, nDays = 2;
+let newGroup = false, nDays = 2, editGroup = null;
 /* length of a class, e.g. "Sat 4:00 pm - 6:00 pm" -> 2 hours */
 const slotHours = sl => { const m = sl.match(/(\d{1,2}:\d{2} [ap]m) - (\d{1,2}:\d{2} [ap]m)/); return m ? (TIMES.indexOf(m[2]) - TIMES.indexOf(m[1])) / 2 : 0; };
 const hrs = h => h === 1 ? "1 hour" : h % 1 ? h + " hours" : h + " hours";
@@ -379,28 +382,30 @@ function drawFreeSet() {
 function drawAttGroups() {
   const gl = groupList().filter(g => g.grp).map(g => Object.assign({}, g, {today: meetsToday(g)}));
   gl.sort((a, b) => b.today - a.today);
-  app.innerHTML = `<div class="menu">${gl.map((g, i) => `<button class="mbtn" data-ai="${i}" ${g.today ? 'style="background:#e9fbf0;border:2px solid #25d366"' : ""}><span class="mi">${g.today ? "✅" : "🕒"}</span><span><b>${esc(g.cls)}${g.today ? ' <span style="color:var(--ok);font-size:14px">· TODAY</span>' : ""}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}</small></span><span class="go2">›</span></button>`).join("")
+  app.innerHTML = `<div class="menu">${gl.map((g, i) => `<button class="mbtn" data-ai="${i}" ${g.today ? 'style="background:#e9fbf0;border:2px solid #25d366"' : ""}><span class="mi">${g.today ? "✅" : "🕒"}</span><span><b>${g.name ? esc(g.name) + " · " : ""}${esc(g.cls)}${g.today ? ' <span style="color:var(--ok);font-size:14px">· TODAY</span>' : ""}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}</small></span><span class="go2">›</span></button>`).join("")
     || `<p class="empty">No groups yet. Make one first: Home › Groups › + New group.</p>`}</div>`;
   app.querySelectorAll("[data-ai]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.ai]; go("att", {cls: g.cls, grp: g.grp}); });
 }
 function drawGroups() {
   const gl = groupList();
-  app.innerHTML = `<button class="act" id="ng" style="width:100%;margin-bottom:12px">${newGroup ? "Close" : "+ New group"}</button>
+  const eg0 = editGroup, es = eg0 ? slotsOf(eg0.grp).map(x => x.match(/^(\w+) (\S+ [ap]m) - (\S+ [ap]m)$/) || []) : [];
+  app.innerHTML = `${eg0 ? `<h3 style="margin-top:0">Edit group</h3>` : `<button class="act" id="ng" style="width:100%;margin-bottom:12px">${newGroup ? "Close" : "+ New group"}</button>`}
     ${newGroup ? `<form class="form" id="gf" style="margin:0 0 14px">
-      <div class="full"><label>Grade</label><select id="g_cls">${CLASSES.map(c => `<option>${c}</option>`).join("")}</select></div>
+      <div class="full"><label>Group name (optional)</label><input id="g_name" maxlength="40" placeholder="e.g. Group A, Morning group" value="${esc(eg0 ? eg0.name : "")}"></div>
+      <div class="full"><label>Grade</label><select id="g_cls">${CLASSES.map(c => `<option ${eg0 && eg0.cls === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
       ${[0, 1, 2].slice(0, nDays).map(k => `<div class="full slot" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:6px">
-        <div><label>Day ${k + 1}</label><select id="g_day${k}"><option value="">Day</option>${DAYS.map(d => `<option>${d}</option>`).join("")}</select></div>
-        <div><label>From</label><select id="g_from${k}"><option value="">From</option>${TIMES.map(t => `<option>${t}</option>`).join("")}</select></div>
-        <div><label>To</label><select id="g_to${k}"><option value="">To</option>${TIMES.map(t => `<option>${t}</option>`).join("")}</select></div></div>`).join("")}
+        <div><label>Day ${k + 1}</label><select id="g_day${k}"><option value="">Day</option>${DAYS.map(d => `<option ${es[k] && es[k][1] === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>
+        <div><label>From</label><select id="g_from${k}"><option value="">From</option>${TIMES.map(t => `<option ${es[k] && es[k][2] === t ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div><label>To</label><select id="g_to${k}"><option value="">To</option>${TIMES.map(t => `<option ${es[k] && es[k][3] === t ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>`).join("")}
       <p class="note full" style="margin:0">One group meets on up to 3 days a week. Leave a day empty if not needed.</p>
       ${nDays < 3 ? `<button type="button" class="link full" id="addday">+ Add a third day</button>` : ""}
-      <button class="go full" style="margin-top:4px">Save group</button>
+      <button class="go full" style="margin-top:4px">${eg0 ? "Save changes" : "Save group"}</button>
     </form><p class="err" id="perr"></p>` : ""}
-    <div class="menu">${gl.map((g, i) => { const st = D.students.filter(x => x.cls === g.cls && (g.grp ? grpsOf(x).includes(g.grp) : !grpsOf(x).length)); const due = st.filter(x => payInfo(x).due).length;
-      return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)} · ${hrs(slotHours(sl))}${classCount(sl) > 1 ? ` <span style="color:var(--blue)">(counts ${classCount(sl)})</span>` : ""}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
+    <div class="menu" ${eg0 ? 'style="display:none"' : ""}>${gl.map((g, i) => { const st = D.students.filter(x => x.cls === g.cls && (g.grp ? grpsOf(x).includes(g.grp) : !grpsOf(x).length)); const due = st.filter(x => payInfo(x).due).length;
+      return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${g.name ? esc(g.name) + ` <span style="color:var(--soft);font-size:15px">· ${esc(g.cls)}</span>` : esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)} · ${hrs(slotHours(sl))}${classCount(sl) > 1 ? ` <span style="color:var(--blue)">(counts ${classCount(sl)})</span>` : ""}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
     || `<p class="empty">No groups yet. Tap "+ New group" to make the first one.</p>`}</div>`;
   app.querySelectorAll("[data-gi]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.gi]; go("group", {cls: g.cls, grp: g.grp}); });
-  document.getElementById("ng").onclick = () => { newGroup = !newGroup; nDays = 2; draw(); };
+  const ngb = document.getElementById("ng"); if (ngb) ngb.onclick = () => { newGroup = !newGroup; nDays = 2; draw(); };
   const ad = document.getElementById("addday");
   if (ad) ad.onclick = () => {
     const keep = {}; app.querySelectorAll("#gf select").forEach(x => keep[x.id] = x.value);
@@ -421,9 +426,10 @@ function drawGroups() {
     }
     if (!slots.length) { pe.textContent = "Choose at least one day."; return; }
     const name = slots.join(" & ");
-    if (gl.some(g => g.cls === v("g_cls") && g.grp === name)) { pe.textContent = "This group already exists."; return; }
+    if (gl.some(g => g.cls === v("g_cls") && g.grp === name && !(eg0 && g.cls === eg0.cls && g.grp === eg0.grp))) { pe.textContent = "This group already exists."; return; }
     gf.querySelector(".go").textContent = "Saving...";
-    post({action: "group", cls: v("g_cls"), slots}, () => { newGroup = false; nDays = 2; });
+    if (eg0) return post({action: "editgroup", row: eg0.row, cls: eg0.cls, grp: eg0.grp, ncls: v("g_cls"), slots, name: v("g_name").trim()}, () => { editGroup = null; newGroup = false; stack.pop(); stack.pop(); });
+    post({action: "group", cls: v("g_cls"), slots, name: v("g_name").trim()}, () => { newGroup = false; nDays = 2; });
   };
 }
 const grow = () => { const g = (D.groups || []).find(g => g.cls === cls && g.grp === grp); return g ? g.row : 0; };
@@ -436,14 +442,21 @@ function drawGroup() {
     ${mbtn("pay", "💰", "Payments", due ? `${due} must pay now` : "Everyone paid", due, true)}
     ${mbtn("students", "📲", "Send the app", "To parents on WhatsApp", false, true, true)}
   </div>
-  ${!st.length && grow() ? `<button class="link" id="dg" style="color:var(--bad);margin-top:12px">Delete this group</button><p class="err" id="perr"></p>` : ""}`;
+  ${grow() ? `<button class="act" id="eg" style="width:100%;margin-top:12px;background:#eef1f8;color:var(--ink)">✏️ Edit group (name, days, times)</button>` : ""}
+  ${grow() ? `<button class="link" id="dg" style="color:var(--bad);margin-top:12px">Delete this group${st.length ? ` (its ${st.length} student${st.length === 1 ? "" : "s"} will have no group)` : ""}</button><p class="err" id="perr"></p>` : ""}`;
+  const eg = document.getElementById("eg");
+  if (eg) eg.onclick = () => { const t = {row: grow(), cls, grp, name: gName(cls, grp)}; go("groups", {cls: "", grp: ""}); editGroup = t; newGroup = true; nDays = Math.max(2, slotsOf(t.grp).length); draw(); };
   const dg = document.getElementById("dg");
   if (dg) dg.onclick = () => {
     if (!dg.dataset.sure) { dg.dataset.sure = 1; dg.textContent = "Tap again to delete the group"; return; }
-    post({action: "delgroup", row: grow(), cls, grp}, () => { history.back(); });
+    post({action: "delgroup", row: grow(), cls, grp}, () => {
+      D.students.filter(filt).forEach(x => post2({action: "student", row: x.row, oldName: x.name, name: x.name, cls: x.cls, group: grpsOf(x).filter(g => g !== grp).join(" + "), phone: x.phone, parent: x.parent, fee: x.fee}));
+      history.back();
+    });
   };
 }
 
+function post2(body) { fetch(API, {method: "POST", body: JSON.stringify(Object.assign({pin: get("tpin")}, body))}).catch(() => {}); }
 function post(body, done) {
   if (busy) return; busy = true;
   const full = Object.assign({pin: get("tpin")}, body);
@@ -625,7 +638,7 @@ function slotPick(g, k) {
 function grpOpts(c, val, empty) {
   const gs = groupList().filter(g => g.cls === c && g.grp).map(g => g.grp);
   if (val && !gs.includes(val)) gs.unshift(val);
-  return `<option value="">${empty}</option>` + gs.map(g => `<option ${g === val ? "selected" : ""}>${esc(g)}</option>`).join("");
+  return `<option value="">${empty}</option>` + gs.map(g => `<option value="${esc(g)}" ${g === val ? "selected" : ""}>${esc(gName(c, g) ? gName(c, g) + " · " + g : g)}</option>`).join("");
 }
 const slotVal = k => { const d = document.getElementById("f_day" + k).value, t = document.getElementById("f_time" + k).value; return d && t ? d + " " + t : ""; };
 

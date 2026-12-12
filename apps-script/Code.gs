@@ -16,7 +16,7 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'results') return json_(getResults(body.pin));
-    if (body.action === 'pay' || body.action === 'session' || body.action === 'student' || body.action === 'delstudent' || body.action === 'attend' || body.action === 'group' || body.action === 'delgroup') return json_(teacherAction_(body));
+    if (body.action === 'pay' || body.action === 'session' || body.action === 'student' || body.action === 'delstudent' || body.action === 'attend' || body.action === 'group' || body.action === 'delgroup' || body.action === 'renamegroup' || body.action === 'editgroup') return json_(teacherAction_(body));
     if (body.action === 'register') return json_(addStudent_(body.name, body.cls));
     if (body.quiz === undefined || body.score === undefined) return json_({ok: false, error: 'unknown'});
     saveResult(body);
@@ -162,7 +162,7 @@ function getResults(pin) {
   return {ok: true, titles: titles, students: getStudents_(),
     payments: readTab_('Payments', ['Time', 'Name', 'Class', 'Amount', 'Note']).map(function (r) { return {t: r[0] instanceof Date ? r[0].getTime() : 0, name: String(r[1]), cls: String(r[2]), amount: String(r[3]), note: String(r[4])}; }),
     sessions: readTab_('Sessions', ['Time', 'Class', 'Group', 'Count', 'Student']).map(function (r) { return {t: r[0] instanceof Date ? r[0].getTime() : 0, cls: String(r[1]), group: String(r[2] || ''), n: Number(r[3]) || 1, name: String(r[4] || '')}; }),
-    groups: tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3']).getDataRange().getDisplayValues().map(function (r, i) { return {row: i + 1, cls: String(r[0]).trim(), grp: grpName_(r)}; }).slice(1).filter(function (g) { return g.cls; }),
+    groups: tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3', 'Name']).getDataRange().getDisplayValues().map(function (r, i) { return {row: i + 1, cls: String(r[0]).trim(), grp: grpName_(r), name: String(r[4] || '').trim()}; }).slice(1).filter(function (g) { return g.cls; }),
     attendance: readTab_('Attendance', ['Time', 'Class', 'Group', 'Name', 'Status', 'Note']).slice(-3000).map(function (r) { return {t: r[0] instanceof Date ? r[0].getTime() : 0, name: String(r[3]), present: String(r[4]) === 'Present', note: String(r[5] || '')}; }),
     rows: rows.filter(function (r) { return r[2]; }).map(function (r) {
       return {t: r[0] instanceof Date ? r[0].getTime() : String(r[0]), quiz: String(r[1]), name: String(r[2]), cls: String(r[3]), score: Number(r[4]), total: Number(r[5])};
@@ -262,13 +262,40 @@ function teacherAction_(b) {
     if (b.action === 'student') saveStudent_(b);
     if (b.action === 'delstudent') delStudent_(b);
     if (b.action === 'group') {
-      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3']);
+      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3', 'Name']);
       const sl = (b.slots || []).slice(0, 3).map(function (x) { return String(x || '').slice(0, 40); });
       while (sl.length < 3) sl.push('');
-      g.appendRow([String(b.cls || '').slice(0, 40)].concat(sl));
+      if (!g.getRange(1, 5).getValue()) g.getRange(1, 5).setValue('Name').setFontWeight('bold').setBackground('#2350e6').setFontColor('#ffffff');
+      g.appendRow([String(b.cls || '').slice(0, 40)].concat(sl, [String(b.name || '').slice(0, 40)]));
+    }
+    if (b.action === 'renamegroup') {
+      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3', 'Name']), row = Number(b.row) || 0;
+      if (row > 1 && String(g.getRange(row, 1).getDisplayValue()) === String(b.cls) && grpName_(g.getRange(row, 1, 1, 4).getDisplayValues()[0]) === String(b.grp)) g.getRange(row, 5).setValue(String(b.name || '').slice(0, 40));
+    }
+    if (b.action === 'editgroup') {
+      /* change a group's name, grade or days; students and past classes follow the new days */
+      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3', 'Name']), row = Number(b.row) || 0;
+      if (row > 1 && String(g.getRange(row, 1).getDisplayValue()) === String(b.cls) && grpName_(g.getRange(row, 1, 1, 4).getDisplayValues()[0]) === String(b.grp)) {
+        const sl = (b.slots || []).slice(0, 3).map(function (x) { return String(x || '').slice(0, 40); });
+        while (sl.length < 3) sl.push('');
+        const ncls = String(b.ncls || b.cls).slice(0, 40);
+        g.getRange(row, 1, 1, 5).setValues([[ncls].concat(sl, [String(b.name || '').slice(0, 40)])]);
+        const ngrp = grpName_([ncls].concat(sl));
+        if (ngrp !== String(b.grp) || ncls !== String(b.cls)) {
+          const st = stuSheet_(), v = st.getDataRange().getValues();
+          for (let i = 1; i < v.length; i++) {
+            if (String(v[i][1]).trim() !== String(b.cls)) continue;
+            const parts = String(v[i][2] || '').split(/\s*\+\s*/);
+            if (parts.indexOf(String(b.grp)) < 0) continue;
+            st.getRange(i + 1, 2, 1, 2).setValues([[ncls, parts.map(function (p) { return p === String(b.grp) ? ngrp : p; }).join(' + ')]]);
+          }
+          const se = tab_('Sessions', ['Time', 'Class', 'Group', 'Count', 'Student']), sv = se.getDataRange().getValues();
+          for (let i = 1; i < sv.length; i++) if (String(sv[i][1]) === String(b.cls) && String(sv[i][2]) === String(b.grp)) se.getRange(i + 1, 2, 1, 2).setValues([[ncls, ngrp]]);
+        }
+      }
     }
     if (b.action === 'delgroup') {
-      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3']), row = Number(b.row) || 0;
+      const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3', 'Name']), row = Number(b.row) || 0;
       if (row > 1 && String(g.getRange(row, 1).getDisplayValue()) === String(b.cls) && grpName_(g.getRange(row, 1, 1, 4).getDisplayValues()[0]) === String(b.grp)) g.deleteRow(row);
     }
     if (b.action === 'attend') {
