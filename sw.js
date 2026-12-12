@@ -1,7 +1,7 @@
 // Keeps the app on the phone so it opens at once, even with weak or no internet.
 // Shows the saved copy first and quietly downloads the newest version for next time.
-const CACHE = "quiz-app-v2";
-const SHELL = ["./", "./index.html", "./teacher.html", "./manifest.json", "./teacher.json", "./icon-192.png", "./icon-512.png"];
+const CACHE = "quiz-app-v3";
+const SHELL = ["./", "./index.html", "./teacher.html", "./manifest.json", "./teacher.json", "./icon-192.png", "./icon-512.png", "./teacher-192.png", "./teacher-512.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
