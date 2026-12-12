@@ -192,7 +192,7 @@ function quizIds() {
 
 /* simple screens: a home menu, and a back arrow (the phone's back button works too) */
 let lastSaved = "", lastPick = {};
-const TITLES = {qlist: "Quizzes", qgrp: "Quiz results by group", qstu: "Quiz results", attg: "Attendance", quizr: "Quiz results", add: "Add a student", home: "Dr. Amna", groups: "Groups", students: "All students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
+const TITLES = {free: "Free times", freeset: "My working hours", qlist: "Quizzes", qgrp: "Quiz results by group", qstu: "Quiz results", attg: "Attendance", quizr: "Quiz results", add: "Add a student", home: "Dr. Amna", groups: "Groups", students: "All students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
 const bk = document.getElementById("bk"), ttl = document.getElementById("ttl");
 function go(m, opts) {
   stack.push({mode, cls, grp, sendOpen});
@@ -217,7 +217,7 @@ function draw() {
   else if (mode === "qstu" && grp) ttl.textContent = "Quizzes · " + cls;
   else ttl.textContent = mode === "att" && cls ? "Attendance · " + cls : mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
   const top = "";
-  mode === "home" ? drawHome() : mode === "attg" ? drawAttGroups() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizMenu() : mode === "qlist" ? drawQuizList() : mode === "qgrp" ? drawQuizGroups() : mode === "qstu" ? drawQuizStudents() : mode === "qone" ? drawQuizOne() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
+  mode === "home" ? drawHome() : mode === "free" ? drawFree() : mode === "freeset" ? drawFreeSet() : mode === "attg" ? drawAttGroups() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizMenu() : mode === "qlist" ? drawQuizList() : mode === "qgrp" ? drawQuizGroups() : mode === "qstu" ? drawQuizStudents() : mode === "qone" ? drawQuizOne() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
   if (mode !== "add") lastSaved = "";
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go, b.dataset.keep ? {cls, grp, send: b.dataset.send} : {cls: "", grp: ""}));
 }
@@ -230,6 +230,7 @@ function drawHome() {
     ${mbtn("add", "➕", "Add a student", "Name, grade, group, phones, fee")}
     ${mbtn("students", "👥", "All students", `${D.students.length} student${D.students.length === 1 ? "" : "s"} · ${D.students.reduce((a, x) => a + (Number(String(x.fee || "").replace(/[^\d.]/g, "")) || 0), 0).toLocaleString("en")} EGP a month`)}
     ${mbtn("quiz", "📝", "Quizzes", `${q} quiz${q === 1 ? "" : "zes"} · by student, by group, by quiz`)}
+    ${mbtn("free", "🗓️", "Free times", "Weekly table of free hours, send it on WhatsApp")}
     ${mbtn("pay", "💰", "Payments", due ? `${due} must pay now` : "Everyone paid", due)}
   </div>`;
 }
@@ -304,6 +305,76 @@ const slotsOf = g => String(g || "").split(/\s*&\s*/).filter(Boolean);
 const todayName = () => DAYS[(new Date().getDay() + 1) % 7];
 const meetsToday = g => slotsOf(g.grp).some(x => x.startsWith(todayName() + " "));
 const todayN = () => groupList().filter(g => g.grp && meetsToday(g)).length;
+/* ---------- Free times: working day minus groups minus blocked times ---------- */
+const FS_DEF = {start: "8:00 am", end: "10:00 pm", off: [], blocks: []};
+const fset = () => { try { return Object.assign({}, FS_DEF, JSON.parse(get("tfree") || "{}")); } catch (e) { return Object.assign({}, FS_DEF); } };
+const saveF = f => put("tfree", JSON.stringify(f));
+const ti = t => TIMES.indexOf(t);
+function freeWeek() {
+  const f = fset(), out = [];
+  DAYS.forEach(day => {
+    if (f.off.includes(day)) return out.push({day, off: true, free: [], busy: []});
+    const a = ti(f.start), b = ti(f.end), busy = new Array(TIMES.length).fill("");
+    const mark = (from, to, why) => { for (let k = Math.max(a, ti(from)); k < Math.min(b, ti(to)); k++) if (!busy[k]) busy[k] = why; };
+    groupList().forEach(g => slotsOf(g.grp).forEach(sl => { const m = sl.match(/^(\w+) (\S+ [ap]m) - (\S+ [ap]m)$/); if (m && m[1] === day) mark(m[2], m[3], g.cls); }));
+    f.blocks.forEach(x => { if (x.day === "Every day" || x.day === day) mark(x.from, x.to, x.note || "blocked"); });
+    const free = []; let k = a;
+    while (k < b) { if (busy[k]) { k++; continue; } let e = k; while (e < b && !busy[e]) e++; free.push([TIMES[k], TIMES[e], (e - k) / 2]); k = e; }
+    const used = []; k = a;
+    while (k < b) { if (!busy[k]) { k++; continue; } let e = k; while (e < b && busy[e] === busy[k]) e++; used.push([TIMES[k], TIMES[e], busy[k]]); k = e; }
+    out.push({day, off: false, free, busy: used});
+  });
+  return out;
+}
+const DAY_AR = {Sat: "السبت", Sun: "الأحد", Mon: "الاثنين", Tue: "الثلاثاء", Wed: "الأربعاء", Thu: "الخميس", Fri: "الجمعة"};
+function freeText() {
+  return "المواعيد المتاحة لحصص الساينس مع د. آمنة:\n\n" + freeWeek().map(d => `${DAY_AR[d.day]} (${d.day}): ${d.off ? "إجازة" : !d.free.length ? "لا يوجد" : d.free.map(x => `${x[0]} - ${x[1]}`).join(" ، ")}`).join("\n");
+}
+function drawFree() {
+  const w = freeWeek(), f = fset(), tot = w.reduce((a, d) => a + d.free.reduce((b, x) => b + x[2], 0), 0);
+  app.innerHTML = `<p class="note" style="margin-top:0">Working day ${esc(f.start)} to ${esc(f.end)}. Free time = working hours minus your groups${f.blocks.length ? " and blocked times" : ""}.</p>
+    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${tot}</b><small>free hours a week</small></div><div class="stat"><b>${groupList().filter(g => g.grp).length}</b><small>groups</small></div></div>
+    <table class="tbl">
+      <thead><tr><th>Day</th><th>Free</th></tr></thead>
+      <tbody>${w.map(d => `<tr><td style="width:64px"><b>${d.day}</b><small>${DAY_AR[d.day]}</small></td><td>${d.off ? `<span style="color:var(--soft)">Day off</span>` : d.free.length ? d.free.map(x => `<div style="font-weight:800;color:var(--ok)">${x[0]} - ${x[1]} <span style="color:var(--soft);font-weight:700;font-size:13px">· ${hrs(x[2])}</span></div>`).join("") : `<span style="color:var(--bad);font-weight:700">Full</span>`}
+        ${d.busy.length ? `<small>Busy: ${d.busy.map(x => `${x[0]} - ${x[1]} (${esc(x[2])})`).join(", ")}</small>` : ""}</td></tr>`).join("")}</tbody>
+    </table>
+    <a class="big" id="sendfree" style="display:grid;place-items:center;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(freeText())}" target="_blank">📲 Send this table on WhatsApp</a>
+    <button class="act" data-go="freeset" style="width:100%;margin-top:10px;background:#eef1f8;color:var(--ink)">⚙️ My working hours and blocked times</button>`;
+}
+function drawFreeSet() {
+  const f = fset();
+  const opt = (v, sel) => TIMES.map(t => `<option ${t === sel ? "selected" : ""}>${t}</option>`).join("");
+  app.innerHTML = `<form class="form" id="ff" style="margin-top:0">
+      <div><label>My day starts</label><select id="fs_s">${opt(0, f.start)}</select></div>
+      <div><label>My day ends</label><select id="fs_e">${opt(0, f.end)}</select></div>
+      <div class="full"><label>Days off (tap to choose)</label><div class="chipsrow" style="flex-wrap:wrap">${DAYS.map(d => `<button type="button" class="gchip ${f.off.includes(d) ? "on" : ""}" data-off="${d}">${d}</button>`).join("")}</div></div>
+    </form>
+    <h3>Blocked times <span class="pill">${f.blocks.length}</span></h3>
+    <p class="note" style="margin-top:0">Times with no lessons, like prayer or a break.</p>
+    ${f.blocks.map((x, i) => `<div class="row"><div class="who"><b>${esc(x.day)} · ${esc(x.from)} - ${esc(x.to)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</div><button class="ed" data-rb="${i}" style="color:var(--bad)">Remove</button></div>`).join("")}
+    <form class="form" id="bf">
+      <div class="full"><label>Day</label><select id="b_day"><option>Every day</option>${DAYS.map(d => `<option>${d}</option>`).join("")}</select></div>
+      <div><label>From</label><select id="b_from">${opt(0, "1:00 pm")}</select></div>
+      <div><label>To</label><select id="b_to">${opt(0, "2:00 pm")}</select></div>
+      <div class="full"><label>Why (optional)</label><input id="b_note" placeholder="e.g. Prayer, lunch"></div>
+      <button class="go full" style="margin-top:4px">+ Add blocked time</button>
+    </form>
+    <p class="err" id="perr"></p>
+    <p class="note">Saved on this phone.</p>`;
+  const upd = ch => { const g = fset(); ch(g); saveF(g); draw(); };
+  document.getElementById("fs_s").onchange = e => upd(g => g.start = e.target.value);
+  document.getElementById("fs_e").onchange = e => upd(g => g.end = e.target.value);
+  app.querySelectorAll("[data-off]").forEach(b => b.onclick = () => upd(g => { const d = b.dataset.off; g.off = g.off.includes(d) ? g.off.filter(x => x !== d) : g.off.concat([d]); }));
+  app.querySelectorAll("[data-rb]").forEach(b => b.onclick = () => upd(g => g.blocks.splice(+b.dataset.rb, 1)));
+  document.getElementById("bf").onsubmit = ev => {
+    ev.preventDefault();
+    const v = id => document.getElementById(id).value;
+    if (ti(v("b_to")) <= ti(v("b_from"))) { document.getElementById("perr").textContent = "The end time must be after the start time."; return; }
+    upd(g => g.blocks.push({day: v("b_day"), from: v("b_from"), to: v("b_to"), note: v("b_note").trim()}));
+  };
+}
+
 /* Attendance: pick a group (today's groups first), then everyone shows as present */
 function drawAttGroups() {
   const gl = groupList().filter(g => g.grp).map(g => Object.assign({}, g, {today: meetsToday(g)}));
@@ -541,7 +612,7 @@ function drawAttSend(top) {
 
 /* group = weekly day + time, e.g. "Sat 4:00 pm" */
 const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"];
-const TIMES = (() => { const t = []; for (let m = 8 * 60; m <= 22 * 60; m += 30) { const h = Math.floor(m / 60), h12 = (h + 11) % 12 + 1; t.push(`${h12}:${m % 60 ? "30" : "00"} ${h < 12 ? "am" : "pm"}`); } return t; })();
+const TIMES = (() => { const t = []; for (let m = 6 * 60; m <= 23 * 60 + 30; m += 30) { const h = Math.floor(m / 60), h12 = (h + 11) % 12 + 1; t.push(`${h12}:${m % 60 ? "30" : "00"} ${h < 12 ? "am" : "pm"}`); } return t; })();
 function slotPick(g, k) {
   const m = String(g || "").match(/^(\w{3})\s+(.+)$/) || [];
   let day = DAYS.includes(m[1]) ? m[1] : "", time = (m[2] || "").toLowerCase().replace(/^(\d{1,2})\s*(am|pm)$/, "$1:00 $2");
