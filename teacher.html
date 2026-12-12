@@ -303,6 +303,19 @@ function drawAttSend(top) {
   document.getElementById("fin").onclick = () => { attSent = null; draw(); };
 }
 
+/* group = weekly day + time, e.g. "Sat 4:00 pm" */
+const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"];
+const TIMES = (() => { const t = []; for (let m = 8 * 60; m <= 22 * 60; m += 30) { const h = Math.floor(m / 60), h12 = (h + 11) % 12 + 1; t.push(`${h12}:${m % 60 ? "30" : "00"} ${h < 12 ? "am" : "pm"}`); } return t; })();
+function slotPick(g, k) {
+  const m = String(g || "").match(/^(\w{3})\s+(.+)$/) || [];
+  let day = DAYS.includes(m[1]) ? m[1] : "", time = (m[2] || "").toLowerCase().replace(/^(\d{1,2})\s*(am|pm)$/, "$1:00 $2");
+  const extra = time && !TIMES.includes(time) ? [time] : [];
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
+    <select id="f_day${k}"><option value="">Day</option>${DAYS.map(d => `<option ${d === day ? "selected" : ""}>${d}</option>`).join("")}</select>
+    <select id="f_time${k}"><option value="">Time</option>${extra.concat(TIMES).map(t => `<option ${t === time ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+}
+const slotVal = k => { const d = document.getElementById("f_day" + k).value, t = document.getElementById("f_time" + k).value; return d && t ? d + " " + t : ""; };
+
 /* ---------- Students: add / edit, and send the app on WhatsApp ---------- */
 function drawStudents(top) {
   const list = D.students.filter(filt).filter(x => !search || norm(x.name).includes(norm(search))).sort((a, b) => a.name.localeCompare(b.name));
@@ -319,7 +332,8 @@ function drawStudents(top) {
     ${showForm ? `<form class="form" id="sf">
       <div class="full"><label>Student name</label><input id="f_name" required value="${esc(e.name)}" placeholder="Full name"></div>
       <div><label>Grade</label><select id="f_cls">${CLASSES.concat(CLASSES.includes(e.cls) || !e.cls ? [] : [e.cls]).map(c => `<option ${c === e.cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
-      <div><label>Group (day and time)</label><input id="f_group" list="gl" value="${esc(e.group)}" placeholder="e.g. Sat 4 pm (two groups: Sat 4 pm + Tue 6 pm)"><datalist id="gl">${groups.map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>
+      <div class="full"><label>Group (day and time)</label>${slotPick(grpsOf(e)[0], 0)}</div>
+      <div class="full"><label>Second group (only if the student takes double)</label>${slotPick(grpsOf(e)[1], 1)}</div>
       <div><label>Student phone</label><input id="f_phone" type="tel" inputmode="tel" value="${esc(local(e.phone))}" placeholder="01xxxxxxxxx"></div>
       <div><label>Parent phone</label><input id="f_parent" type="tel" inputmode="tel" value="${esc(local(e.parent))}" placeholder="01xxxxxxxxx"></div>
       <button class="go full" style="margin-top:4px">${editing ? "Save changes" : "Save student"}</button>
@@ -360,7 +374,7 @@ function drawStudents(top) {
     const ph = v("f_phone"), pa = v("f_parent");
     if ((ph && !intl(ph)) || (pa && !intl(pa))) { document.getElementById("perr").textContent = "Check the phone number (e.g. 01012345678)."; return; }
     f.querySelector(".go").textContent = "Saving...";
-    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: v("f_group"), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : ""}, () => { editing = null; });
+    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: [0, 1].map(slotVal).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : ""}, () => { editing = null; });
   };
   const del = document.getElementById("del");
   if (del) del.onclick = () => {
