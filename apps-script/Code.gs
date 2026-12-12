@@ -17,10 +17,14 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'results') return json_(getResults(body.pin));
     if (body.action === 'pay' || body.action === 'session' || body.action === 'student' || body.action === 'delstudent' || body.action === 'attend' || body.action === 'group' || body.action === 'delgroup' || body.action === 'renamegroup' || body.action === 'editgroup') return json_(teacherAction_(body));
-    if (body.action === 'register') return json_(addStudent_(body.name, body.cls));
+    if (body.action === 'newpass') return json_(teacherAction_(body));
+    if (body.action === 'login') return json_(login_(body));
     if (body.quiz === undefined || body.score === undefined) return json_({ok: false, error: 'unknown'});
+    /* a score is saved only from the phone that opened the student's own link */
+    const me = byCode_(body.k);
+    if (!me || !me.dev || me.dev !== String(body.dev || '')) return json_({ok: false, error: 'auth'});
+    body.name = me.name; body.cls = me.cls;
     saveResult(body);
-    try { addStudent_(body.name, body.cls); } catch (x) {}
     return json_({ok: true});
   } catch (err) {
     return json_({ok: false, error: String(err)});
@@ -31,7 +35,7 @@ function doGet(e) {
   const quiz = String((e && e.parameter && e.parameter.quiz) || '1').trim();
   if (e && e.parameter && e.parameter.api === 'quiz') return json_(getQuiz(quiz));
   if (e && e.parameter && e.parameter.api === 'list') return json_(listQuizzes());
-  if (e && e.parameter && e.parameter.api === 'students') return json_({students: getStudents_().map(function (x) { return {name: x.name, cls: x.cls}; })});
+  if (e && e.parameter && e.parameter.api === 'who') { const w = byCode_(e.parameter.k); return json_(w ? {ok: true, name: w.name, cls: w.cls} : {ok: false}); }
   const t = HtmlService.createTemplateFromFile('Index');
   t.quizId = quiz;
   return t.evaluate()
@@ -170,14 +174,15 @@ function getResults(pin) {
 }
 
 /** Students tab: Name | Class | Group | Student phone | Parent phone. Created empty the first time. */
-const STU_HEAD = ['Name', 'Class', 'Group (time)', 'Student phone', 'Parent phone', 'Fee per month'];
+const STU_HEAD = ['Name', 'Class', 'Group (time)', 'Student phone', 'Parent phone', 'Fee per month', 'Link code', 'Password', 'Phone ID'];
 function stuSheet_() {
   const ss = SpreadsheetApp.getActive();
   let s = ss.getSheetByName('Students');
   if (!s) { s = ss.insertSheet('Students'); s.appendRow(STU_HEAD); }
-  if (String(s.getRange(1, 6).getValue()) !== STU_HEAD[5]) {
-    s.getRange(1, 1, 1, 6).setValues([STU_HEAD]);
-    s.getRange(1, 1, 1, 6).setFontWeight('bold').setBackground('#2350e6').setFontColor('#ffffff');
+  if (String(s.getRange(1, 9).getValue()) !== STU_HEAD[8]) {
+    s.getRange(1, 1, 1, 9).setValues([STU_HEAD]);
+    s.getRange('G:I').setNumberFormat('@');
+    s.getRange(1, 1, 1, 9).setFontWeight('bold').setBackground('#2350e6').setFontColor('#ffffff');
     s.setFrozenRows(1); s.setColumnWidth(1, 240); s.setColumnWidth(2, 120); s.setColumnWidth(3, 140); s.setColumnWidth(4, 150); s.setColumnWidth(5, 150);
     s.getRange('D:E').setNumberFormat('@');
   }
@@ -188,7 +193,7 @@ function getStudents_() {
   const out = [];
   for (let i = 1; i < v.length; i++) {
     const r = v[i];
-    if (String(r[0]).trim()) out.push({row: i + 1, name: String(r[0]).trim(), cls: String(r[1] || '').trim(), group: String(r[2] || '').trim(), phone: String(r[3] || '').trim(), parent: String(r[4] || '').trim(), fee: String(r[5] || '').trim()});
+    if (String(r[0]).trim()) out.push({row: i + 1, name: String(r[0]).trim(), cls: String(r[1] || '').trim(), group: String(r[2] || '').trim(), phone: String(r[3] || '').trim(), parent: String(r[4] || '').trim(), fee: String(r[5] || '').trim(), code: String(r[6] || '').trim(), pass: String(r[7] || '').trim(), dev: String(r[8] || '').trim()});
   }
   return out;
 }
@@ -204,7 +209,37 @@ function saveStudent_(b) {
     const hit = getStudents_().filter(function (x) { return (x.name + '|' + x.cls).toLowerCase() === k; })[0];
     if (hit) row = hit.row;
   }
-  if (row) s.getRange(row, 1, 1, 6).setValues([vals]); else s.appendRow(vals);
+  if (row) s.getRange(row, 1, 1, 6).setValues([vals]); else { s.appendRow(vals); row = s.getLastRow(); }
+  if (!String(s.getRange(row, 7).getValue()).trim()) newPass_(s, row);
+}
+/* every student gets a private link code + an easy 4-digit password; a new one cuts off the old phone */
+function newPass_(s, row) {
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let code = '';
+  for (let i = 0; i < 8; i++) code += A.charAt(Math.floor(Math.random() * A.length));
+  const pass = String(1000 + Math.floor(Math.random() * 9000));
+  s.getRange(row, 7, 1, 3).setNumberFormat('@').setValues([[code, pass, '']]);
+}
+function byCode_(k) {
+  k = String(k || '').trim();
+  if (k.length < 6) return null;
+  return getStudents_().filter(function (x) { return x.code === k; })[0] || null;
+}
+/* student opens their link + types the password: the first phone that does it owns the link */
+function login_(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const me = byCode_(b.k), dev = String(b.dev || '').slice(0, 40);
+    if (!me) return {ok: false, error: 'link'};
+    if (String(b.pw || '').trim() !== me.pass) return {ok: false, error: 'pw'};
+    if (dev.length < 8) return {ok: false, error: 'dev'};
+    if (me.dev && me.dev !== dev) return {ok: false, error: 'other'};
+    if (!me.dev) stuSheet_().getRange(me.row, 9).setValue(dev);
+    return {ok: true, name: me.name, cls: me.cls};
+  } finally {
+    lock.releaseLock();
+  }
 }
 function delStudent_(b) {
   const s = stuSheet_(), row = Number(b.row) || 0;
@@ -260,6 +295,10 @@ function teacherAction_(b) {
       ss_.appendRow([new Date(), String(b.cls || '').slice(0, 40), String(b.group || '').slice(0, 40), Math.min(4, Math.max(1, Number(b.n) || 1)), String(b.name || '').slice(0, 80)]);
     }
     if (b.action === 'student') saveStudent_(b);
+    if (b.action === 'newpass') {
+      const s = stuSheet_(), row = Number(b.row) || 0;
+      if (row > 1 && String(s.getRange(row, 1).getValue()).trim().toLowerCase() === String(b.oldName || '').trim().toLowerCase()) newPass_(s, row);
+    }
     if (b.action === 'delstudent') delStudent_(b);
     if (b.action === 'group') {
       const g = tab_('Groups', ['Class', 'Day 1', 'Day 2', 'Day 3', 'Name']);

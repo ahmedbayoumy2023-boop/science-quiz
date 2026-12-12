@@ -46,6 +46,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .empty{color:var(--soft);padding:10px 0}
 .note{color:var(--soft);font-size:14px;margin-top:16px}
 .modes{margin-bottom:12px}
+.login{background:#f3f6ff;border:2px solid var(--line);border-radius:14px;padding:12px;line-height:1.5}.login .pw{font-size:24px;font-weight:800;letter-spacing:3px;color:var(--blue)}.lbtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.act.sm{min-height:42px;font-size:15px;padding:0 12px}
 .act{border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;min-height:48px;padding:0 10px}
 .paybtn{flex:none;border:0;border-radius:12px;background:var(--ok);color:#fff;font-weight:800;min-height:44px;padding:0 14px}
 .sure{background:var(--acc)!important;color:#1a1400!important}
@@ -98,10 +99,13 @@ const put = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.remo
 let D = null, sel = "", search = "", cls = "", grp = "", mode = "home", stack = [], sendOpen = false, att = null, attSent = null, attOnly = "all", attDouble = false, busy = false, editing = null, showForm = false, target = "parent", sentSet = new Set(), qi = 0;
 const APP_LINK = "https://ahmedbayoumy2023-boop.github.io/science-quiz/";
 const CLASSES = ["Primary 4", "Primary 5", "Primary 6", "Prep 1", "Prep 2", "Prep 3"];
-const DEF_MSG = "Hello {name} 👋\nThis is Dr. Amna's Science Quiz app. Open the link, then tap \"Install\" so it stays on the phone:\n" + APP_LINK + "\n\nأهلاً، ده برنامج كويزات الساينس بتاع د. آمنة. افتح الرابط ودوس Install عشان يفضل على الموبايل.";
+const DEF_MSG = "Hello {name} 👋\nThis is Dr. Amna's Science Quiz app. Open your own link, type your password, then tap \"Install\":\n{link}\nPassword: {pass}\n\nأهلاً، ده برنامج كويزات الساينس بتاع د. آمنة. افتح اللينك واكتب الباسورد ودوس Install.\nالباسورد: {pass}\nاللينك ده بيشتغل على موبايل واحد بس.";
 /* Egyptian numbers: 01xxxxxxxxx -> 201xxxxxxxxx */
 const intl = n => { let d = String(n || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (/^01\d{9}$/.test(d)) d = "2" + d; else if (/^1\d{9}$/.test(d)) d = "20" + d; return d.length >= 10 ? d : ""; };
-const waUrl = (num, name) => `https://wa.me/${num}?text=${encodeURIComponent((get("tmsg") || DEF_MSG).replace(/\{name\}/g, name.split(" ")[0]))}`;
+/* each student's own link + password (the link works on one phone only) */
+const myLink = x => APP_LINK + "?k=" + encodeURIComponent(x.code || "");
+const msgFor = x => { let t = (get("tmsg") || DEF_MSG).split(APP_LINK + "\n").join("{link}\n"); if (!t.includes("{link}")) t += "\n{link}"; if (!t.includes("{pass}")) t += "\nPassword / الباسورد: {pass}"; return t.replace(/\{name\}/g, x.name.split(" ")[0]).replace(/\{link\}/g, myLink(x)).replace(/\{pass\}/g, x.pass || ""); };
+const waUrl = (num, x) => `https://wa.me/${num}?text=${encodeURIComponent(msgFor(x))}`;
 const grpOf = x => x.group || "";
 /* a student can be in more than one group: "Sat 4 pm + Tue 6 pm" */
 const nrm = g => String(g || "").toLowerCase().replace(/[\s\u00a0\u200f\u200e]+/g, " ").replace(/\s*-\s*/g, " - ").trim();
@@ -650,9 +654,10 @@ function drawStudents(top) {
   const list = D.students.filter(filt).filter(x => !search || norm(x.name).includes(norm(search))).sort((a, b) => a.name.localeCompare(b.name));
   const numsOf = x => (target === "student" ? [x.phone] : target === "parent" ? [x.parent] : [x.parent, x.phone]).map(intl).filter(Boolean).filter((n, i, a) => a.indexOf(n) === i);
   const queue = [];
-  list.forEach(x => numsOf(x).forEach(n => queue.push({x, n})));
+  list.filter(x => x.code).forEach(x => numsOf(x).forEach(n => queue.push({x, n})));
   if (qi > queue.length) qi = queue.length;
   const groups = [...new Set(D.students.flatMap(grpsOf))].sort();
+  if (editing) { const f = D.students.find(y => y.row === editing.row && y.name === editing.name); if (f) editing = f; }
   const e = editing || {name: "", cls: (lastSaved && lastPick.cls) || cls || "", group: (lastSaved && lastPick.g) || grp || "", phone: "", parent: "", fee: get("tamount")};
   const fee = x => Number(String(x.fee || "").replace(/[^\d.]/g, "")) || 0;
   const total = list.reduce((a, x) => a + fee(x), 0);
@@ -669,6 +674,10 @@ function drawStudents(top) {
       <div><label>Student phone</label><input id="f_phone" type="tel" inputmode="tel" value="${esc(local(e.phone))}" placeholder="01xxxxxxxxx"></div>
       <div><label>Parent phone</label><input id="f_parent" type="tel" inputmode="tel" value="${esc(local(e.parent))}" placeholder="01xxxxxxxxx"></div>
       <div class="full"><label>Fee per month (EGP)</label><input id="f_fee" inputmode="numeric" value="${esc(e.fee || "")}" placeholder="e.g. 300"></div>
+      ${editing && editing.code ? `<div class="full login"><b>App login</b> · Password <span class="pw">${esc(editing.pass)}</span><br><small>${editing.dev ? "✅ Opened on the student's phone" : "⏳ Not opened yet"}</small>
+        <div class="lbtns">${[["parent", "Send to parent"], ["phone", "Send to student"]].map(([k, l]) => intl(editing[k]) ? `<button type="button" class="act sm" data-snd="${k}" style="background:#25d366">📲 ${l}</button>` : "").join("")}
+        <button type="button" class="act sm" id="newph" style="background:#fff;color:var(--ink);border:2px solid var(--line)">📱 New phone</button></div>
+        <small id="newphn" hidden>Tap again: the old phone stops working and the student gets a new password.</small></div>` : ""}
       <button class="go full" style="margin-top:4px">${editing ? "Save changes" : "Save student"}</button>
       ${editing ? `<button type="button" class="link full" id="del" style="color:var(--bad)">Delete this student</button>` : ""}
     </form><p class="err" id="perr"></p>` : `
@@ -682,25 +691,25 @@ function drawStudents(top) {
       <p class="note" style="margin-top:6px">Each tap opens WhatsApp with the message ready. Press Send there, come back, and tap again for the next one.${noPhone ? ` ${noPhone} without a number.` : ""} ${qi ? `<button class="link" id="restart">Start again</button>` : ""}</p>`
       : `<p class="empty">No phone numbers for these students yet.</p>`}
       <button class="link" id="msgt">Edit the message</button>
-      <div id="msgbox" hidden><textarea id="msg">${esc(get("tmsg") || DEF_MSG)}</textarea><p class="note" style="margin-top:4px">{name} becomes the student's first name.</p></div>
+      <div id="msgbox" hidden><textarea id="msg">${esc(get("tmsg") || DEF_MSG)}</textarea><p class="note" style="margin-top:4px">{name} = first name, {link} = the student's own link, {pass} = the password.</p></div>
     </div>
     <table class="tbl">
       <thead><tr><th>#</th><th>Name</th><th>Grade</th><th style="text-align:right">Pays</th></tr></thead>
       <tbody>${list.map((x, i) => `<tr data-e="${i}"><td class="n">${i + 1}</td><td><b>${esc(x.name)}</b>${x.group ? `<small>${esc(x.group)}</small>` : ""}</td><td>${esc(x.cls || "")}</td><td style="text-align:right;font-weight:800">${fee(x) ? fee(x).toLocaleString("en") : "–"}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No students yet. Use "Add a student" on the home page.</td></tr>`}</tbody>
       <tfoot><tr><td colspan="3">Total per month · ${list.length} student${list.length === 1 ? "" : "s"}</td><td style="text-align:right">${total.toLocaleString("en")} EGP</td></tr></tfoot>
     </table>
-    <p class="note">Tap a student to edit or delete. Students who open the app by themselves are added here too (without a fee).</p>`}`;
+    <p class="note">Tap a student to edit, see the password, or give a new phone.</p>`}`;
   bindFilters();
-  const open = (n, name) => { sentSet.add(n); window.open(waUrl(n, name), "_blank"); };
+  const open = (n, x) => { sentSet.add(n); window.open(waUrl(n, x), "_blank"); };
   const os = document.getElementById("opensend"); if (os) os.onclick = () => { sendOpen = true; draw(); };
 
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { target = b.dataset.t; qi = 0; draw(); });
   const nb = document.getElementById("next");
-  if (nb) nb.onclick = () => { const q = queue[qi]; if (!q) return; open(q.n, q.x.name); qi++; draw(); };
+  if (nb) nb.onclick = () => { const q = queue[qi]; if (!q) return; open(q.n, q.x); qi++; draw(); };
   const rs = document.getElementById("restart"); if (rs) rs.onclick = () => { qi = 0; draw(); };
   const mt = document.getElementById("msgt"); if (mt) mt.onclick = () => { const m = document.getElementById("msgbox"); m.hidden = !m.hidden; };
   const mg = document.getElementById("msg"); if (mg) mg.onchange = ev => put("tmsg", ev.target.value.trim() === DEF_MSG ? "" : ev.target.value.trim());
-  app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const x = list[+b.dataset.w]; numsOf(x).forEach(n => open(n, x.name)); draw(); });
+  app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const x = list[+b.dataset.w]; numsOf(x).forEach(n => open(n, x)); draw(); });
   app.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { const x = list[+b.dataset.e]; go("add", {cls, grp}); editing = x; lastSaved = ""; draw(); });
   const fc = document.getElementById("f_cls");
   if (fc) fc.onchange = () => {
@@ -717,6 +726,14 @@ function drawStudents(top) {
     if ((ph && !intl(ph)) || (pa && !intl(pa))) { document.getElementById("perr").textContent = "Check the phone number (e.g. 01012345678)."; return; }
     f.querySelector(".go").textContent = "Saving...";
     post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: ["f_g0", "f_g1"].filter(id => document.getElementById(id)).map(v).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : "", fee: v("f_fee")}, () => { const wasEdit = editing; lastSaved = v("f_name"); lastPick = {cls: v("f_cls"), g: v("f_g0")}; editing = null; if (wasEdit) history.back(); });
+  };
+  app.querySelectorAll("[data-snd]").forEach(b => b.onclick = () => { const n = intl(editing[b.dataset.snd]); if (n) window.open(waUrl(n, editing), "_blank"); });
+  const nph = document.getElementById("newph");
+  if (nph) nph.onclick = () => {
+    if (!nph.dataset.sure) { nph.dataset.sure = 1; document.getElementById("newphn").hidden = false; nph.textContent = "Tap again to confirm"; return; }
+    nph.textContent = "Making a new password...";
+    const who = editing;
+    post({action: "newpass", row: who.row, oldName: who.name}, () => {});
   };
   const del = document.getElementById("del");
   if (del) del.onclick = () => {

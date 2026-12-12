@@ -146,87 +146,60 @@ function showInstall() {
   }
 }
 
-/* ---------- student name (asked once) ---------- */
-const CLASSES = ["Primary 4", "Primary 5", "Primary 6", "Prep 1", "Prep 2", "Prep 3"];
-/* Adds the student to the Students tab (Dr. Amna's list) once per phone. */
-let regBusy = "";
-function register() {
-  const me = store.get("student", null);
-  if (!me || !me.name) return;
-  const key = me.name + "|" + me.cls;
-  if (store.get("reg", "") === key || regBusy === key) return;
-  regBusy = key;
-  fetch(API, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"},
-    body: JSON.stringify({action: "register", name: me.name, cls: me.cls})})
-    .then(r => r.json()).then(d => { if (d.ok) store.set("reg", key); }).catch(() => {}).finally(() => regBusy = "");
-}
-/* If the Students tab has names, the student picks theirs; otherwise they type it. */
-function askName(next) {
+/* ---------- sign in: each student gets a private link + password from Dr. Amna ---------- */
+const KEY = new URLSearchParams(location.search).get("k");
+const devId = () => { let d = store.get("dev", ""); if (!d) { d = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, "0")).join(""); store.set("dev", d); } return d; };
+const signedIn = () => { const a = store.get("auth", null), me = store.get("student", null); return a && a.k && me && me.name ? me : null; };
+function cleanUrl() { if (KEY) history.replaceState(null, "", location.pathname + (DEEP ? "?quiz=" + encodeURIComponent(DEEP) : "")); }
+function needLink(msg) {
   view = "name";
   titleEl.textContent = "Science Quiz";
-  const cached = store.get("cStudents", null);
-  const net = fetch(`${API}?api=students`).then(r => r.json()).then(d => { store.set("cStudents", d.students || []); return d.students || []; });
-  if (cached && cached.length) { pickName(cached, next); net.catch(() => {}); return; }
+  app.innerHTML = `<div class="wrap center"><h2>${msg ? "Sorry" : "Welcome!"}</h2>
+    <p style="margin-top:10px">${msg || "This app opens with your own link from Dr. Amna."}</p>
+    <p style="color:var(--soft);margin-top:10px">Ask Dr. Amna to send you your link and password on WhatsApp.</p>
+    <p dir="rtl" style="color:var(--soft);margin-top:14px">اطلب من د. آمنة تبعتلك اللينك بتاعك والباسورد على واتساب.</p></div>`;
+}
+function signIn(next) {
+  if (!KEY) return needLink();
+  view = "name";
+  titleEl.textContent = "Science Quiz";
   loading();
-  net.then(list => list.length ? pickName(list, next) : typeName(next)).catch(() => typeName(next));
-}
-
-function pickName(list, next) {
-  app.innerHTML = `
-    <div class="wrap">
-      <h2>Welcome!</h2>
-      <p style="color:var(--soft)">Find your name and tap it. New student? Tap the button under the list.</p>
-      <label for="sr">Search your name</label>
-      <input id="sr" placeholder="Type the first letters..." autocomplete="off">
-      <div class="names" id="nl"></div>
-      <button class="link" id="other">I am a new student / my name is not here</button>
-    </div>`;
-  const nl = document.getElementById("nl"), sr = document.getElementById("sr");
-  const draw = () => {
-    const q = sr.value.trim().toLowerCase();
-    const f = list.filter(x => !q || x.name.toLowerCase().includes(q)).slice(0, 60);
-    nl.innerHTML = f.map((x, i) => `<button class="nm" data-i="${list.indexOf(x)}"><b>${esc(x.name)}</b>${x.cls ? `<small>${esc(x.cls)}</small>` : ""}</button>`).join("") || `<p style="color:var(--soft);padding:8px 0">No name found.</p>`;
-    nl.querySelectorAll(".nm").forEach(b => b.onclick = () => { const x = list[+b.dataset.i]; store.set("student", {name: x.name, cls: x.cls}); next(); });
-  };
-  sr.addEventListener("input", draw);
-  document.getElementById("other").onclick = () => typeName(next);
-  draw();
-}
-
-function typeName(next) {
-  const me = store.get("student", {name: "", cls: ""});
-  app.innerHTML = `
-    <div class="wrap">
-      <h2>Welcome!</h2>
-      <p style="color:var(--soft)">Write your full name once. Dr. Amna will see it with your scores.</p>
-      <form id="f">
-        <label for="nm">Your full name</label>
-        <input id="nm" autocomplete="name" required placeholder="e.g. Mohamed Ahmed Ali" value="${esc(me.name)}">
-        <label for="cl">Class</label>
-        <select id="cl" required>
-          <option value="">Choose your class</option>
-          ${CLASSES.map(c => `<option ${c === me.cls ? "selected" : ""}>${c}</option>`).join("")}
-        </select>
-        <button class="go" id="gobtn" disabled>Continue</button>
-      </form>
-    </div>`;
-  const nm = document.getElementById("nm"), cl = document.getElementById("cl"), btn = document.getElementById("gobtn");
-  const check = () => btn.disabled = nm.value.trim().length < 3 || !cl.value;
-  nm.addEventListener("input", check); cl.addEventListener("change", check); check();
-  document.getElementById("f").addEventListener("submit", e => {
-    e.preventDefault();
-    store.set("student", {name: nm.value.trim().replace(/\s+/g, " "), cls: cl.value});
-    store.set("reg", "");
-    register();
-    next();
-  });
+  fetch(`${API}?api=who&k=${encodeURIComponent(KEY)}`).then(r => r.json()).then(w => {
+    if (!w.ok) return needLink("This link is not working any more.");
+    app.innerHTML = `
+      <div class="wrap">
+        <h2>Hi, ${esc(w.name)}!</h2>
+        <p style="color:var(--soft)">${esc(w.cls || "")}</p>
+        <form id="f">
+          <label for="pw">Your password (from Dr. Amna's message)</label>
+          <input id="pw" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="4 numbers" style="font-size:26px;letter-spacing:6px;text-align:center">
+          <p id="er" style="color:var(--bad);font-weight:700;margin-top:10px;min-height:24px"></p>
+          <button class="go" id="gobtn" style="margin-top:6px">Start</button>
+        </form>
+        <p class="hint">This works on one phone only: the first phone that opens it.</p>
+      </div>`;
+    const pw = document.getElementById("pw"), er = document.getElementById("er"), btn = document.getElementById("gobtn");
+    pw.focus();
+    document.getElementById("f").addEventListener("submit", e => {
+      e.preventDefault();
+      if (!pw.value.trim()) return;
+      btn.disabled = true; btn.textContent = "Checking..."; er.textContent = "";
+      fetch(API, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({action: "login", k: KEY, pw: pw.value.trim(), dev: devId()})})
+        .then(r => r.json()).then(d => {
+          if (d.ok) { store.set("student", {name: d.name, cls: d.cls}); store.set("auth", {k: KEY}); cleanUrl(); return next(); }
+          if (d.error === "other") return needLink("This link is already used on another phone.");
+          if (d.error === "link") return needLink("This link is not working any more.");
+          er.textContent = "Wrong password. Try again."; btn.disabled = false; btn.textContent = "Start";
+        }).catch(() => { er.textContent = "No internet. Try again."; btn.disabled = false; btn.textContent = "Start"; });
+    });
+  }).catch(() => offline(() => signIn(next)));
 }
 
 /* ---------- home: list of quizzes, newest first ---------- */
 function home() {
-  const me = store.get("student", null);
-  if (!me || !me.name) return askName(home);
-  register();
+  if (KEY && (store.get("auth", {}).k !== KEY)) return signIn(home);
+  cleanUrl();
+  if (!signedIn()) return needLink();
   view = "home";
   titleEl.textContent = "Science Quiz";
   flushOutbox();
@@ -248,11 +221,13 @@ function flushOutbox() {
   flushing = true;
   const res = box[0];
   fetch(API, {method: "POST", body: JSON.stringify(res)}).then(r => r.json()).then(d => {
+    if (d.error === "auth") { store.set("outbox", []); flushing = false; return lostLink(); }
     if (!d.ok) throw 0;
     store.set("outbox", store.get("outbox", []).slice(1)); flushing = false; flushOutbox();
   }).catch(() => { flushing = false; });
 }
 window.addEventListener("online", flushOutbox);
+function lostLink() { store.set("auth", null); if (view === "home") needLink("This phone is not linked any more."); }
 
 /* keeps every open quiz on the phone, so it opens at once (even offline) */
 function prefetch(list) {
@@ -267,7 +242,7 @@ function renderHome(d) {
     const firstNew = list.find(q => !done[q.id]);
     app.innerHTML = `
       <div class="wrap">
-        <div class="hi"><h2>Hi, ${esc(me.name.split(" ")[0])}!</h2><button class="link" id="chg">Change name</button></div>
+        <div class="hi"><h2>Hi, ${esc(me.name.split(" ")[0])}!</h2></div>
         <p style="color:var(--soft)">${firstNew ? "Choose a quiz. The newest one is on top." : "You did all the quizzes. You can try any of them again."}</p>
         <div class="cards">${list.map(q => {
           const r = done[q.id];
@@ -278,7 +253,6 @@ function renderHome(d) {
         }).join("") || `<p>No quizzes yet. Check again later.</p>`}</div>
         <div id="instbox"></div>
       </div>`;
-    document.getElementById("chg").onclick = () => askName(home);
     app.querySelectorAll(".card").forEach(c => c.onclick = () => { goFull(); openQuiz(c.dataset.id); });
     showInstall();
 }
@@ -291,7 +265,7 @@ function offline(retry) {
 /* ---------- one quiz ---------- */
 function openQuiz(id) {
   const me = store.get("student", null);
-  if (!me || !me.name) return askName(() => openQuiz(id));
+  if (!signedIn() || (KEY && store.get("auth", {}).k !== KEY)) return signIn(() => openQuiz(id));
   view = "quiz";
   const cached = store.get("cQuiz_" + id, null);
   const net = fetch(`${API}?api=quiz&quiz=${encodeURIComponent(id)}`).then(r => r.json()).then(d => { if (d.questions || d.closed) store.set("cQuiz_" + id, d); return d; });
@@ -408,10 +382,10 @@ function finish() {
     <ul class="list">${st.log.map(l => `<li class="${l.ok ? "" : "w"}">${l.ok ? "✔" : "✘"} ${esc(l.q)}<small>${l.ok ? "" : "Your answer: " + esc(l.chosen ?? "no answer") + " · "}Correct: ${esc(l.right)}</small></li>`).join("")}</ul>`;
   document.getElementById("bk").onclick = home;
   document.getElementById("again").onclick = () => openQuiz(CONFIG.id);
-  const res = {attempt: hist.length, quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
+  const res = {k: store.get("auth", {}).k, dev: devId(), attempt: hist.length, quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
   const el = document.getElementById("saved");
   fetch(API, {method: "POST", body: JSON.stringify(res)})
-    .then(r => r.json()).then(d => { if (!d.ok) throw 0; el.textContent = "Your score was sent to Dr. Amna ✔"; el.style.color = "var(--ok)"; })
+    .then(r => r.json()).then(d => { if (d.error === "auth") { el.textContent = "Not sent: this phone is not linked any more. Ask Dr. Amna for a new link."; el.style.color = "var(--bad)"; store.set("auth", null); return; } if (!d.ok) throw 0; el.textContent = "Your score was sent to Dr. Amna ✔"; el.style.color = "var(--ok)"; })
     .catch(() => {
       /* no internet: keep it on the phone and send it later automatically */
       store.set("outbox", store.get("outbox", []).concat([res]));
