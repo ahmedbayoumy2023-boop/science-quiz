@@ -192,7 +192,7 @@ function quizIds() {
 
 /* simple screens: a home menu, and a back arrow (the phone's back button works too) */
 let lastSaved = "", lastPick = {};
-const TITLES = {attg: "Attendance", quizr: "Quiz results", add: "Add a student", home: "Dr. Amna", groups: "Groups", students: "All students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
+const TITLES = {qlist: "Quizzes", qgrp: "Quiz results by group", qstu: "Quiz results", attg: "Attendance", quizr: "Quiz results", add: "Add a student", home: "Dr. Amna", groups: "Groups", students: "All students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
 const bk = document.getElementById("bk"), ttl = document.getElementById("ttl");
 function go(m, opts) {
   stack.push({mode, cls, grp, sendOpen});
@@ -213,9 +213,11 @@ function draw() {
   bk.hidden = mode === "home";
   if (mode !== "home") document.getElementById("insthint").hidden = true;
   if (mode === "add" && editing) { ttl.textContent = "Edit student"; }
+  else if (mode === "qone") ttl.textContent = qStudent;
+  else if (mode === "qstu" && grp) ttl.textContent = "Quizzes · " + cls;
   else ttl.textContent = mode === "att" && cls ? "Attendance · " + cls : mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
   const top = "";
-  mode === "home" ? drawHome() : mode === "attg" ? drawAttGroups() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizList() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
+  mode === "home" ? drawHome() : mode === "attg" ? drawAttGroups() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizMenu() : mode === "qlist" ? drawQuizList() : mode === "qgrp" ? drawQuizGroups() : mode === "qstu" ? drawQuizStudents() : mode === "qone" ? drawQuizOne() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
   if (mode !== "add") lastSaved = "";
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go, b.dataset.keep ? {cls, grp, send: b.dataset.send} : {cls: "", grp: ""}));
 }
@@ -227,9 +229,64 @@ function drawHome() {
     ${mbtn("groups", "🕒", "Groups", `${gl.length} group${gl.length === 1 ? "" : "s"} · make groups, payments, send the app`)}
     ${mbtn("add", "➕", "Add a student", "Name, grade, group, phones, fee")}
     ${mbtn("students", "👥", "All students", `${D.students.length} student${D.students.length === 1 ? "" : "s"} · ${D.students.reduce((a, x) => a + (Number(String(x.fee || "").replace(/[^\d.]/g, "")) || 0), 0).toLocaleString("en")} EGP a month`)}
-    ${mbtn("quiz", "📝", "Quizzes", `${q} quiz${q === 1 ? "" : "zes"} · who solved and who didn't`)}
+    ${mbtn("quiz", "📝", "Quizzes", `${q} quiz${q === 1 ? "" : "zes"} · by student, by group, by quiz`)}
     ${mbtn("pay", "💰", "Payments", due ? `${due} must pay now` : "Everyone paid", due)}
   </div>`;
+}
+/* Quizzes: by all students, by group, or by quiz */
+let qStudent = "";
+function drawQuizMenu() {
+  const q = quizIds().length;
+  app.innerHTML = `<div class="menu">
+    ${mbtn("qstu", "👥", "All students", `Each student, how many of the ${q} quiz${q === 1 ? "" : "zes"} they solved, and their total`)}
+    ${mbtn("qgrp", "🕒", "By group", "Choose a group to see its students")}
+    ${mbtn("qlist", "📝", "By quiz", "Who solved each quiz and who didn't")}
+  </div>`;
+}
+function drawQuizGroups() {
+  const gl = groupList().filter(g => g.grp);
+  app.innerHTML = `<div class="menu">${gl.map((g, i) => `<button class="mbtn" data-qg="${i}"><span class="mi">🕒</span><span><b>${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}</small></span><span class="go2">›</span></button>`).join("") || `<p class="empty">No groups yet.</p>`}</div>`;
+  app.querySelectorAll("[data-qg]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.qg]; go("qstu", {cls: g.cls, grp: g.grp}); });
+}
+/* last try of each quiz for one student */
+function quizSummary(name) {
+  const mine = D.rows.filter(r => r.quiz !== "TEST" && norm(r.name) === norm(name)).sort((a, b) => (a.t > b.t ? 1 : -1));
+  const by = new Map();
+  mine.forEach(r => { if (!by.has(r.quiz)) by.set(r.quiz, []); by.get(r.quiz).push(r); });
+  let sc = 0, tot = 0;
+  by.forEach(list => { const l = list[list.length - 1]; sc += l.score; tot += l.total; });
+  return {by, n: by.size, sc, tot};
+}
+function drawQuizStudents() {
+  const ids = quizIds();
+  let people = D.students.slice();
+  if (!grp) D.rows.forEach(r => { if (r.quiz !== "TEST" && !people.some(x => norm(x.name) === norm(r.name))) people.push({name: r.name, cls: r.cls}); });
+  people = people.filter(filt).filter(x => !search || norm(x.name).includes(norm(search)))
+    .map(x => Object.assign({}, x, quizSummary(x.name))).sort((a, b) => (b.tot ? b.sc / b.tot : -1) - (a.tot ? a.sc / a.tot : -1) || a.name.localeCompare(b.name));
+  app.innerHTML = `<input id="sr" placeholder="🔍 Search a name" value="${esc(search)}" style="margin-top:4px">
+    <table class="tbl">
+      <thead><tr><th>#</th><th>Name</th><th>Grade</th><th style="text-align:center">Solved</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>${people.map((x, i) => `<tr data-qs="${i}"><td class="n">${i + 1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.cls || "")}</td>
+        <td style="text-align:center;font-weight:800;${x.n < ids.length ? "color:var(--bad)" : ""}">${x.n}/${ids.length}</td>
+        <td style="text-align:right;font-weight:800">${x.tot ? `${x.sc}/${x.tot}<small>${Math.round(x.sc / x.tot * 100)}%</small>` : "–"}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No students.</td></tr>`}</tbody>
+    </table>
+    <p class="note">Total = the last try of every quiz added together. Tap a student to see every quiz and every try.</p>`;
+  const sr = document.getElementById("sr");
+  sr.oninput = () => { search = sr.value; const pos = sr.selectionStart; draw(); const n = document.getElementById("sr"); n.focus(); n.setSelectionRange(pos, pos); };
+  app.querySelectorAll("[data-qs]").forEach(b => b.onclick = () => { qStudent = people[+b.dataset.qs].name; go("qone", {cls, grp}); });
+}
+function drawQuizOne() {
+  const S = quizSummary(qStudent), ids = quizIds();
+  const fmt = t => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}); };
+  app.innerHTML = `<div class="stats">
+      <div class="stat"><b>${S.n}/${ids.length}</b><small>quizzes solved</small></div>
+      <div class="stat"><b>${S.tot ? S.sc + "/" + S.tot : "–"}</b><small>total</small></div>
+      <div class="stat"><b>${S.tot ? Math.round(S.sc / S.tot * 100) + "%" : "–"}</b><small>average</small></div>
+    </div>
+    ${ids.map(id => { const list = S.by.get(id);
+      return `<div class="row" style="flex-wrap:wrap"><div class="who"><b>${esc(D.titles[id] || "Quiz " + id)}</b><small>${list ? (list.length > 1 ? list.length + " tries · last " : "") + fmt(list[list.length - 1].t) : "Not solved yet"}</small></div>
+        ${list ? `<div class="chips">${list.map((r, i) => `<span class="chip${i === list.length - 1 ? " last" : ""}${r.score / r.total < .5 ? " low" : ""}">${r.score}/${r.total}</span>`).join('<span class="arr">→</span>')}</div>` : `<span class="chip low">—</span>`}</div>`; }).join("")}
+    <p class="note">Blue is the last try. Red means less than half.</p>`;
 }
 function drawQuizList() {
   const ids = quizIds();
