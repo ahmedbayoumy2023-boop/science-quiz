@@ -204,7 +204,7 @@ function getStudents_() {
 }
 /** Teacher adds or edits a student (row given = edit that row). */
 function saveStudent_(b) {
-  const vals = [String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), String(b.cls || '').trim().slice(0, 40), String(b.group || '').trim().slice(0, 40), String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20), String(b.parent || '').replace(/[^\d+]/g, '').slice(0, 20), String(b.fee || '').replace(/[^\d.]/g, '').slice(0, 10)];
+  const vals = [String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), String(b.cls || '').trim().slice(0, 40), String(b.group || '').trim().slice(0, 200), String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20), String(b.parent || '').replace(/[^\d+]/g, '').slice(0, 20), String(b.fee || '').replace(/[^\d.]/g, '').slice(0, 10)];
   if (vals[0].length < 3) throw new Error('name');
   const s = stuSheet_();
   let row = Number(b.row) || 0;
@@ -301,7 +301,7 @@ function teacherAction_(b) {
     if (b.action === 'session') {
       const ss_ = tab_('Sessions', ['Time', 'Class', 'Group', 'Count', 'Student']);
       if (!ss_.getRange(1, 5).getValue()) ss_.getRange(1, 1, 1, 5).setValues([['Time', 'Class', 'Group', 'Count', 'Student']]).setFontWeight('bold').setBackground('#2350e6').setFontColor('#ffffff');
-      ss_.appendRow([new Date(), String(b.cls || '').slice(0, 40), String(b.group || '').slice(0, 40), Math.min(4, Math.max(1, Number(b.n) || 1)), String(b.name || '').slice(0, 80)]);
+      ss_.appendRow([new Date(), String(b.cls || '').slice(0, 40), String(b.group || '').slice(0, 200), Math.min(4, Math.max(1, Number(b.n) || 1)), String(b.name || '').slice(0, 80)]);
     }
     if (b.action === 'student') saveStudent_(b);
     if (b.action === 'newpass') {
@@ -348,7 +348,7 @@ function teacherAction_(b) {
     }
     if (b.action === 'attend') {
       /* one session for the group + one attendance row per student */
-      const now = new Date(), cls = String(b.cls || '').slice(0, 40), grp = String(b.group || '').slice(0, 40);
+      const now = new Date(), cls = String(b.cls || '').slice(0, 40), grp = String(b.group || '').slice(0, 200);
       tab_('Sessions', ['Time', 'Class', 'Group', 'Count', 'Student']).appendRow([now, cls, grp, Math.min(4, Math.max(1, Number(b.n) || 1)), '']);
       const rows = (b.list || []).slice(0, 300).map(function (x) { return [now, cls, grp, String(x.name || '').slice(0, 80), x.present ? 'Present' : 'Absent', String(x.note || '').slice(0, 300)]; });
       const at = tab_('Attendance', ['Time', 'Class', 'Group', 'Name', 'Status', 'Note']);
