@@ -47,6 +47,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .note{color:var(--soft);font-size:14px;margin-top:16px}
 .modes{margin-bottom:12px}
 .login{background:#f3f6ff;border:2px solid var(--line);border-radius:14px;padding:12px;line-height:1.5}.login .pw{font-size:24px;font-weight:800;letter-spacing:3px;color:var(--blue)}.lbtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.act.sm{min-height:42px;font-size:15px;padding:0 12px}
+input.tm{font-size:15px;padding:8px 2px 8px 6px;min-height:48px}
 .act{border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;min-height:48px;padding:0 10px}
 .paybtn{flex:none;border:0;border-radius:12px;background:var(--ok);color:#fff;font-weight:800;min-height:44px;padding:0 14px}
 .sure{background:var(--acc)!important;color:#1a1400!important}
@@ -119,7 +120,7 @@ function groupList() {
   const m = new Map();
   (D.groups || []).forEach(g => { const k = g.cls + "|" + g.grp; if (!m.has(k)) m.set(k, {cls: g.cls, grp: g.grp, n: 0, row: g.row, name: g.name || ""}); });
   D.students.forEach(x => { grpsOf(x).forEach(g => { /* a student with no group yet does not make a group card */ const k = x.cls + "|" + g; if (!m.has(k)) m.set(k, {cls: x.cls, grp: g, n: 0}); m.get(k).n++; }); });
-  const DO = d => DAYS.indexOf(d.split(" ")[0]), TO = d => TIMES.indexOf(d.split(" ").slice(1, 3).join(" "));
+  const DO = d => DAYS.indexOf(d.split(" ")[0]), TO = d => mins(d.split(" ").slice(1, 3).join(" "));
   return [...m.values()].sort((a, b) => (CLASSES.indexOf(a.cls) - CLASSES.indexOf(b.cls)) || (DO(a.grp) - DO(b.grp)) || (TO(a.grp) - TO(b.grp)));
 }
 const gName = (c, g) => { const x = (D && D.groups || []).find(y => y.cls === c && y.grp === g); return x && x.name || ""; };
@@ -307,7 +308,12 @@ function drawQuizList() {
 }
 let newGroup = false, nDays = 2, editGroup = null;
 /* length of a class, e.g. "Sat 4:00 pm - 6:00 pm" -> 2 hours */
-const slotHours = sl => { const m = sl.match(/(\d{1,2}:\d{2} [ap]m) - (\d{1,2}:\d{2} [ap]m)/); return m ? (TIMES.indexOf(m[2]) - TIMES.indexOf(m[1])) / 2 : 0; };
+/* "3:30 pm" <-> minutes <-> "15:30" (the phone's clock picker) */
+const mins = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2}) ([ap]m)$/); return m ? (+m[1] % 12 + (m[3] === "pm" ? 12 : 0)) * 60 + +m[2] : -1; };
+const to12 = v => { const m = String(v || "").match(/^(\d{1,2}):(\d{2})/); if (!m) return ""; const h = +m[1]; return `${(h + 11) % 12 + 1}:${m[2]} ${h < 12 ? "am" : "pm"}`; };
+const to24 = t => { const n = mins(t); return n < 0 ? "" : String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0"); };
+const addMin = (v, d) => { const m = String(v || "").match(/^(\d{2}):(\d{2})/); if (!m) return ""; const n = Math.min(23 * 60 + 59, +m[1] * 60 + +m[2] + d); return String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0"); };
+const slotHours = sl => { const m = sl.match(/(\d{1,2}:\d{2} [ap]m) - (\d{1,2}:\d{2} [ap]m)/); return m ? Math.max(0, mins(m[2]) - mins(m[1])) / 60 : 0; };
 const hrs = h => h === 1 ? "1 hour" : h % 1 ? h + " hours" : h + " hours";
 /* a 2-hour class counts as 2 of the 8, a 3-hour class as 3; shorter classes count 1 */
 const classCount = sl => Math.min(4, Math.max(1, Math.floor(slotHours(sl || "") + 0.01)));
@@ -325,7 +331,8 @@ function freeWeek() {
   DAYS.forEach(day => {
     if (f.off.includes(day)) return out.push({day, off: true, free: [], busy: []});
     const a = ti(f.start), b = ti(f.end), busy = new Array(TIMES.length).fill("");
-    const mark = (from, to, why) => { for (let k = Math.max(a, ti(from)); k < Math.min(b, ti(to)); k++) if (!busy[k]) busy[k] = why; };
+    const tf = t => Math.floor((mins(t) - 360) / 30), tc = t => Math.ceil((mins(t) - 360) / 30);
+    const mark = (from, to, why) => { for (let k = Math.max(a, tf(from)); k < Math.min(b, tc(to)); k++) if (!busy[k]) busy[k] = why; };
     groupList().forEach(g => slotsOf(g.grp).forEach(sl => { const m = sl.match(/^(\w+) (\S+ [ap]m) - (\S+ [ap]m)$/); if (m && m[1] === day) mark(m[2], m[3], g.cls); }));
     f.blocks.forEach(x => { if (x.day === "Every day" || x.day === day) mark(x.from, x.to, x.note || "blocked"); });
     const free = []; let k = a;
@@ -400,11 +407,11 @@ function drawGroups() {
     ${newGroup ? `<form class="form" id="gf" style="margin:0 0 14px">
       <div class="full"><label>Group name (optional)</label><input id="g_name" maxlength="40" placeholder="e.g. Group A, Morning group" value="${esc(eg0 ? eg0.name : "")}"></div>
       <div class="full"><label>Grade</label><select id="g_cls">${CLASSES.map(c => `<option ${eg0 && eg0.cls === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-      ${[0, 1, 2].slice(0, nDays).map(k => `<div class="full slot" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:6px">
+      ${[0, 1, 2].slice(0, nDays).map(k => `<div class="full slot" style="display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1.3fr);gap:6px">
         <div><label>Day ${k + 1}</label><select id="g_day${k}"><option value="">Day</option>${DAYS.map(d => `<option ${es[k] && es[k][1] === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>
-        <div><label>From</label><select id="g_from${k}"><option value="">From</option>${TIMES.map(t => `<option ${es[k] && es[k][2] === t ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-        <div><label>To</label><select id="g_to${k}"><option value="">To</option>${TIMES.map(t => `<option ${es[k] && es[k][3] === t ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>`).join("")}
-      <p class="note full" style="margin:0">One group meets on up to 3 days a week. Leave a day empty if not needed.</p>
+        <div><label>From</label><input type="time" class="tm" id="g_from${k}" data-k="${k}" value="${es[k] ? to24(es[k][2]) : ""}"></div>
+        <div><label>To</label><input type="time" class="tm" id="g_to${k}" data-k="${k}" value="${es[k] ? to24(es[k][3]) : ""}"></div></div>`).join("")}
+      <p class="note full" style="margin:0">Tap a time to pick it on the clock. Day 2 takes the same time as day 1 by itself; change it if it is different.</p>
       ${nDays < 3 ? `<button type="button" class="link full" id="addday">+ Add a third day</button>` : ""}
       <button class="go full" style="margin-top:4px">${eg0 ? "Save changes" : "Save group"}</button>
     </form><p class="err" id="perr"></p>` : ""}
@@ -415,20 +422,34 @@ function drawGroups() {
   const ngb = document.getElementById("ng"); if (ngb) ngb.onclick = () => { newGroup = !newGroup; nDays = 2; draw(); };
   const ad = document.getElementById("addday");
   if (ad) ad.onclick = () => {
-    const keep = {}; app.querySelectorAll("#gf select").forEach(x => keep[x.id] = x.value);
+    const keep = {}; app.querySelectorAll("#gf select, #gf input").forEach(x => keep[x.id] = x.value);
     nDays++; draw();
     for (const id in keep) { const x = document.getElementById(id); if (x) x.value = keep[id]; }
+    copyTimes();
   };
+  /* end = start + 1 hour by itself; the other days copy day 1 until changed by hand */
+  const touched = new Set(eg0 ? ["g_from1", "g_to1", "g_from2", "g_to2"] : []);
+  function copyTimes() {
+    const f0 = document.getElementById("g_from0"), t0 = document.getElementById("g_to0");
+    if (!f0) return;
+    for (let k = 1; k < nDays; k++) ["from", "to"].forEach(w => { const el = document.getElementById(`g_${w}${k}`); if (el && !touched.has(el.id)) el.value = (w === "from" ? f0 : t0).value; });
+  }
+  app.querySelectorAll("#gf .tm").forEach(el => el.addEventListener("change", () => {
+    touched.add(el.id);
+    if (el.id.startsWith("g_from")) { const to = document.getElementById("g_to" + el.dataset.k); if (el.value && (!to.value || to.value <= el.value)) to.value = addMin(el.value, 60); }
+    if (el.dataset.k === "0") copyTimes();
+  }));
   const gf = document.getElementById("gf");
   if (gf) gf.onsubmit = ev => {
     ev.preventDefault();
     const v = id => document.getElementById(id).value;
     const pe = document.getElementById("perr"), slots = [];
     for (let k = 0; k < nDays; k++) {
-      const d = v("g_day" + k), f = v("g_from" + k), t = v("g_to" + k);
+      const d = v("g_day" + k), f = to12(v("g_from" + k)), t = to12(v("g_to" + k));
+      if (!d && k > 0) continue; /* a day with no day chosen is skipped (times may be copied) */
       if (!d && !f && !t) continue;
       if (!d || !f || !t) { pe.textContent = `Choose the day, start and end time (day ${k + 1}).`; return; }
-      if (TIMES.indexOf(t) <= TIMES.indexOf(f)) { pe.textContent = `The end time must be after the start time (day ${k + 1}).`; return; }
+      if (mins(t) <= mins(f)) { pe.textContent = `The end time must be after the start time (day ${k + 1}).`; return; }
       slots.push(`${d} ${f} - ${t}`);
     }
     if (!slots.length) { pe.textContent = "Choose at least one day."; return; }
