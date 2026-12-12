@@ -176,7 +176,7 @@ function signIn(next) {
           <p id="er" style="color:var(--bad);font-weight:700;margin-top:10px;min-height:24px"></p>
           <button class="go" id="gobtn" style="margin-top:6px">Start</button>
         </form>
-        <p class="hint">This works on one phone only: the first phone that opens it.</p>
+        <p class="hint">This works on 2 phones only: yours and a parent's.</p>
       </div>`;
     const pw = document.getElementById("pw"), er = document.getElementById("er"), btn = document.getElementById("gobtn");
     pw.focus();
@@ -187,7 +187,7 @@ function signIn(next) {
       fetch(API, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({action: "login", k: KEY, pw: pw.value.trim(), dev: devId()})})
         .then(r => r.json()).then(d => {
           if (d.ok) { store.set("student", {name: d.name, cls: d.cls}); store.set("auth", {k: KEY}); cleanUrl(); return next(); }
-          if (d.error === "other") return needLink("This link is already used on another phone.");
+          if (d.error === "other") return needLink("This link is already used on 2 other phones.");
           if (d.error === "link") return needLink("This link is not working any more.");
           er.textContent = "Wrong password. Try again."; btn.disabled = false; btn.textContent = "Start";
         }).catch(() => { er.textContent = "No internet. Try again."; btn.disabled = false; btn.textContent = "Start"; });

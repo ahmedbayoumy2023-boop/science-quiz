@@ -99,7 +99,7 @@ const put = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.remo
 let D = null, sel = "", search = "", cls = "", grp = "", mode = "home", stack = [], sendOpen = false, att = null, attSent = null, attOnly = "all", attDouble = false, busy = false, editing = null, showForm = false, target = "parent", sentSet = new Set(), qi = 0;
 const APP_LINK = "https://ahmedbayoumy2023-boop.github.io/science-quiz/";
 const CLASSES = ["Primary 4", "Primary 5", "Primary 6", "Prep 1", "Prep 2", "Prep 3"];
-const DEF_MSG = "Hello {name} 👋\nThis is Dr. Amna's Science Quiz app. Open your own link, type your password, then tap \"Install\":\n{link}\nPassword: {pass}\n\nأهلاً، ده برنامج كويزات الساينس بتاع د. آمنة. افتح اللينك واكتب الباسورد ودوس Install.\nالباسورد: {pass}\nاللينك ده بيشتغل على موبايل واحد بس.";
+const DEF_MSG = "Hello {name} 👋\nThis is Dr. Amna's Science Quiz app. Open your own link, type your password, then tap \"Install\":\n{link}\nPassword: {pass}\n\nأهلاً، ده برنامج كويزات الساينس بتاع د. آمنة. افتح اللينك واكتب الباسورد ودوس Install.\nالباسورد: {pass}\nاللينك ده بيشتغل على موبايلين بس: موبايل الطالب وموبايل ولي الأمر.";
 /* Egyptian numbers: 01xxxxxxxxx -> 201xxxxxxxxx */
 const intl = n => { let d = String(n || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (/^01\d{9}$/.test(d)) d = "2" + d; else if (/^1\d{9}$/.test(d)) d = "20" + d; return d.length >= 10 ? d : ""; };
 /* each student's own link + password (the link works on one phone only) */
@@ -674,10 +674,10 @@ function drawStudents(top) {
       <div><label>Student phone</label><input id="f_phone" type="tel" inputmode="tel" value="${esc(local(e.phone))}" placeholder="01xxxxxxxxx"></div>
       <div><label>Parent phone</label><input id="f_parent" type="tel" inputmode="tel" value="${esc(local(e.parent))}" placeholder="01xxxxxxxxx"></div>
       <div class="full"><label>Fee per month (EGP)</label><input id="f_fee" inputmode="numeric" value="${esc(e.fee || "")}" placeholder="e.g. 300"></div>
-      ${editing && editing.code ? `<div class="full login"><b>App login</b> · Password <span class="pw">${esc(editing.pass)}</span><br><small>${editing.dev ? "✅ Opened on the student's phone" : "⏳ Not opened yet"}</small>
+      ${editing && editing.code ? `<div class="full login"><b>App login</b> · Password <span class="pw">${esc(editing.pass)}</span><br><small>${editing.dev ? `✅ Opened on ${editing.dev.split(",").length} of 2 phones` : "⏳ Not opened yet (works on 2 phones: the student's + a parent's)"}</small>
         <div class="lbtns">${[["parent", "Send to parent"], ["phone", "Send to student"]].map(([k, l]) => intl(editing[k]) ? `<button type="button" class="act sm" data-snd="${k}" style="background:#25d366">📲 ${l}</button>` : "").join("")}
         <button type="button" class="act sm" id="newph" style="background:#fff;color:var(--ink);border:2px solid var(--line)">📱 New phone</button></div>
-        <small id="newphn" hidden>Tap again: the old phone stops working and the student gets a new password.</small></div>` : ""}
+        <small id="newphn" hidden>Tap again: the old phones stop working and the student gets a new link and password.</small></div>` : ""}
       <button class="go full" style="margin-top:4px">${editing ? "Save changes" : "Save student"}</button>
       ${editing ? `<button type="button" class="link full" id="del" style="color:var(--bad)">Delete this student</button>` : ""}
     </form><p class="err" id="perr"></p>` : `

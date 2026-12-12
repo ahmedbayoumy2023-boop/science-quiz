@@ -22,7 +22,7 @@ function doPost(e) {
     if (body.quiz === undefined || body.score === undefined) return json_({ok: false, error: 'unknown'});
     /* a score is saved only from the phone that opened the student's own link */
     const me = byCode_(body.k);
-    if (!me || !me.dev || me.dev !== String(body.dev || '')) return json_({ok: false, error: 'auth'});
+    if (!me || !body.dev || me.dev.split(',').indexOf(String(body.dev)) < 0) return json_({ok: false, error: 'auth'});
     body.name = me.name; body.cls = me.cls;
     saveResult(body);
     return json_({ok: true});
@@ -234,8 +234,12 @@ function login_(b) {
     if (!me) return {ok: false, error: 'link'};
     if (String(b.pw || '').trim() !== me.pass) return {ok: false, error: 'pw'};
     if (dev.length < 8) return {ok: false, error: 'dev'};
-    if (me.dev && me.dev !== dev) return {ok: false, error: 'other'};
-    if (!me.dev) stuSheet_().getRange(me.row, 9).setValue(dev);
+    /* up to 2 phones per link (the student's own + a parent's) */
+    const devs = me.dev ? me.dev.split(',') : [];
+    if (devs.indexOf(dev) < 0) {
+      if (devs.length >= 2) return {ok: false, error: 'other'};
+      stuSheet_().getRange(me.row, 9).setValue(devs.concat([dev]).join(','));
+    }
     return {ok: true, name: me.name, cls: me.cls};
   } finally {
     lock.releaseLock();
