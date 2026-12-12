@@ -73,6 +73,13 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .gchip{flex:none;border:2px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font-weight:700;color:var(--ink);white-space:nowrap}
 .gchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .slot select{font-size:15px;padding:10px 4px}
+.tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.tbl th{text-align:left;color:var(--soft);font-size:13px;padding:8px 6px;border-bottom:2px solid var(--line)}
+.tbl td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td small{display:block;color:var(--soft);font-size:12px}
+.tbl td.n{color:var(--soft);width:28px}
+.tbl tbody tr{cursor:pointer}
+.tbl tfoot td{font-weight:800;font-size:16px;background:#f3f6ff;border:0;padding:12px 6px}
 .load{display:grid;place-items:center;padding:60px 0;color:var(--soft);font-weight:700}
 </style>
 </head>
@@ -150,7 +157,7 @@ function load(force) {
     const changed = JSON.stringify(d) !== JSON.stringify(D);
     D = d; put("tcache", JSON.stringify(d));
     const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    if (force || (changed && !typing && !showForm)) ready();
+    if (force || (changed && !typing && !showForm && mode !== "add" && !newGroup)) ready();
   }).catch(() => {
     if (D) return;
     app.innerHTML = `<div class="load">No connection. <button class="go" id="rt" style="max-width:240px">Try again</button></div>`; document.getElementById("rt").onclick = load;
@@ -184,7 +191,8 @@ function quizIds() {
 }
 
 /* simple screens: a home menu, and a back arrow (the phone's back button works too) */
-const TITLES = {quizr: "Quiz results", home: "Dr. Amna", groups: "Groups", students: "Students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
+let lastSaved = "", lastPick = {};
+const TITLES = {quizr: "Quiz results", add: "Add a student", home: "Dr. Amna", groups: "Groups", students: "All students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
 const bk = document.getElementById("bk"), ttl = document.getElementById("ttl");
 function go(m, opts) {
   stack.push({mode, cls, grp, sendOpen});
@@ -204,9 +212,11 @@ bk.onclick = () => history.back();
 function draw() {
   bk.hidden = mode === "home";
   if (mode !== "home") document.getElementById("insthint").hidden = true;
-  ttl.textContent = mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
+  if (mode === "add" && editing) { ttl.textContent = "Edit student"; }
+  else ttl.textContent = mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
   const top = "";
   mode === "home" ? drawHome() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizList() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
+  if (mode !== "add") lastSaved = "";
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go, b.dataset.keep ? {cls, grp, send: b.dataset.send} : {cls: "", grp: ""}));
 }
 const mbtn = (go, icon, title, sub, warn, keep, send) => `<button class="mbtn ${warn ? "warn" : ""}" data-go="${go}"${keep ? ' data-keep="1"' : ""}${send ? ' data-send="1"' : ""}><span class="mi">${icon}</span><span><b>${title}</b><small>${sub}</small></span><span class="go2">›</span></button>`;
@@ -214,7 +224,8 @@ function drawHome() {
   const gl = groupList(), due = D.students.filter(x => payInfo(x).due).length, q = quizIds().length;
   app.innerHTML = `<div class="menu">
     ${mbtn("groups", "🕒", "Groups", `${gl.length} group${gl.length === 1 ? "" : "s"} · take attendance here`)}
-    ${mbtn("students", "👥", "Students", `${D.students.length} student${D.students.length === 1 ? "" : "s"} · add, edit, send the app`)}
+    ${mbtn("add", "➕", "Add a student", "Name, grade, group, phones, fee")}
+    ${mbtn("students", "👥", "All students", `${D.students.length} student${D.students.length === 1 ? "" : "s"} · ${D.students.reduce((a, x) => a + (Number(String(x.fee || "").replace(/[^\d.]/g, "")) || 0), 0).toLocaleString("en")} EGP a month`)}
     ${mbtn("quiz", "📝", "Quizzes", `${q} quiz${q === 1 ? "" : "zes"} · who solved and who didn't`)}
     ${mbtn("pay", "💰", "Payments", due ? `${due} must pay now` : "Everyone paid", due)}
   </div>`;
@@ -351,7 +362,7 @@ function drawPay(top) {
   app.querySelectorAll(".paybtn").forEach(b => b.onclick = () => {
     const x = list[+b.dataset.i];
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Confirm?"; b.classList.add("sure"); return; }
-    b.textContent = "Saving..."; post({action: "pay", name: x.name, cls: x.cls, amount: get("tamount")}, () => {});
+    b.textContent = "Saving..."; post({action: "pay", name: x.name, cls: x.cls, amount: x.fee || get("tamount")}, () => {});
   });
 }
 
@@ -424,7 +435,7 @@ function drawAtt(top) {
   app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.p]); a.present = !a.present; draw(); });
   app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.n]); a.open = true; draw(); const n = app.querySelector(`[data-ni="${b.dataset.n}"]`); n && n.focus(); });
   app.querySelectorAll("[data-ni]").forEach(n => n.oninput = () => { st(roster[+n.dataset.ni]).note = n.value; });
-  const ga = document.getElementById("goadd"); if (ga) ga.onclick = () => { go("students", {cls, grp}); showForm = true; draw(); };
+  const ga = document.getElementById("goadd"); if (ga) ga.onclick = () => go("add", {cls, grp});
   const db = document.getElementById("dbl"); if (db) db.onchange = () => attDouble = db.checked;
   const sv = document.getElementById("save");
   if (sv) sv.onclick = () => {
@@ -482,12 +493,14 @@ function drawStudents(top) {
   list.forEach(x => numsOf(x).forEach(n => queue.push({x, n})));
   if (qi > queue.length) qi = queue.length;
   const groups = [...new Set(D.students.flatMap(grpsOf))].sort();
-  const e = editing || {name: "", cls: cls || "", group: grp || "", phone: "", parent: ""};
+  const e = editing || {name: "", cls: (lastSaved && lastPick.cls) || cls || "", group: (lastSaved && lastPick.g) || grp || "", phone: "", parent: "", fee: get("tamount")};
+  const fee = x => Number(String(x.fee || "").replace(/[^\d.]/g, "")) || 0;
+  const total = list.reduce((a, x) => a + fee(x), 0);
+  const isAdd = mode === "add";
   const noPhone = list.filter(x => !numsOf(x).length).length;
   const nx = queue[qi];
   app.innerHTML = top + `
-    <button class="act" id="add" style="width:100%">${showForm ? "Close" : "+ Add a student"}</button>
-    ${showForm ? `<form class="form" id="sf">
+    ${isAdd ? `${lastSaved ? `<p style="color:var(--ok);font-weight:800;margin-bottom:6px">Saved ✓ ${esc(lastSaved)}. You can add the next one.</p>` : ""}<form class="form" id="sf" style="margin-top:0">
       <div class="full"><label>Student name</label><input id="f_name" required value="${esc(e.name)}" placeholder="Full name"></div>
       <div><label>Grade</label><select id="f_cls">${CLASSES.concat(CLASSES.includes(e.cls) || !e.cls ? [] : [e.cls]).map(c => `<option ${c === e.cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
       <div class="full"><label>Group</label><select id="f_g0">${grpOpts(e.cls || CLASSES[0], grpsOf(e)[0], "Choose a group")}</select></div>
@@ -495,9 +508,10 @@ function drawStudents(top) {
       <p class="note full" id="nog" style="margin:0" ${groupList().some(g => g.cls === (e.cls || CLASSES[0]) && g.grp) ? "hidden" : ""}>No groups for this grade yet. Make one first: Home › Groups › + New group.</p>
       <div><label>Student phone</label><input id="f_phone" type="tel" inputmode="tel" value="${esc(local(e.phone))}" placeholder="01xxxxxxxxx"></div>
       <div><label>Parent phone</label><input id="f_parent" type="tel" inputmode="tel" value="${esc(local(e.parent))}" placeholder="01xxxxxxxxx"></div>
+      <div class="full"><label>Fee per month (EGP)</label><input id="f_fee" inputmode="numeric" value="${esc(e.fee || "")}" placeholder="e.g. 300"></div>
       <button class="go full" style="margin-top:4px">${editing ? "Save changes" : "Save student"}</button>
       ${editing ? `<button type="button" class="link full" id="del" style="color:var(--bad)">Delete this student</button>` : ""}
-    </form>` : ""}
+    </form><p class="err" id="perr"></p>` : `
     <p class="err" id="perr"></p>
     ${filters()}
     ${sendOpen ? "" : `<button class="act" id="opensend" style="width:100%;margin-top:12px;background:#25d366">📲 Send the app on WhatsApp</button>`}
@@ -510,23 +524,24 @@ function drawStudents(top) {
       <button class="link" id="msgt">Edit the message</button>
       <div id="msgbox" hidden><textarea id="msg">${esc(get("tmsg") || DEF_MSG)}</textarea><p class="note" style="margin-top:4px">{name} becomes the student's first name.</p></div>
     </div>
-    <h3>Students <span class="pill">${list.length}</span></h3>
-    ${list.map((x, i) => `<div class="row"><div class="who"><b>${esc(x.name)}</b><small>${esc([x.cls, x.group, x.parent && "Parent " + local(x.parent), x.phone && "Student " + local(x.phone)].filter(Boolean).join(" · "))}</small></div>
-      ${numsOf(x).length ? `<button class="wa ${numsOf(x).every(n => sentSet.has(n)) ? "done" : ""}" data-w="${i}">${numsOf(x).every(n => sentSet.has(n)) ? "Sent ✓" : "WhatsApp"}</button>` : ""}
-      <button class="ed" data-e="${i}">Edit</button></div>`).join("") || `<p class="empty">No students yet. Tap "+ Add a student".</p>`}
-    <p class="note">Students who open the app by themselves are added here too. You can also edit the list in the Google Sheet (Students tab).</p>`;
+    <table class="tbl">
+      <thead><tr><th>#</th><th>Name</th><th>Grade</th><th style="text-align:right">Pays</th></tr></thead>
+      <tbody>${list.map((x, i) => `<tr data-e="${i}"><td class="n">${i + 1}</td><td><b>${esc(x.name)}</b>${x.group ? `<small>${esc(x.group)}</small>` : ""}</td><td>${esc(x.cls || "")}</td><td style="text-align:right;font-weight:800">${fee(x) ? fee(x).toLocaleString("en") : "–"}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No students yet. Use "Add a student" on the home page.</td></tr>`}</tbody>
+      <tfoot><tr><td colspan="3">Total per month · ${list.length} student${list.length === 1 ? "" : "s"}</td><td style="text-align:right">${total.toLocaleString("en")} EGP</td></tr></tfoot>
+    </table>
+    <p class="note">Tap a student to edit or delete. Students who open the app by themselves are added here too (without a fee).</p>`}`;
   bindFilters();
   const open = (n, name) => { sentSet.add(n); window.open(waUrl(n, name), "_blank"); };
   const os = document.getElementById("opensend"); if (os) os.onclick = () => { sendOpen = true; draw(); };
-  document.getElementById("add").onclick = () => { showForm = !showForm; editing = null; draw(); };
+
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { target = b.dataset.t; qi = 0; draw(); });
   const nb = document.getElementById("next");
   if (nb) nb.onclick = () => { const q = queue[qi]; if (!q) return; open(q.n, q.x.name); qi++; draw(); };
   const rs = document.getElementById("restart"); if (rs) rs.onclick = () => { qi = 0; draw(); };
-  document.getElementById("msgt").onclick = () => { const m = document.getElementById("msgbox"); m.hidden = !m.hidden; };
-  document.getElementById("msg").onchange = ev => put("tmsg", ev.target.value.trim() === DEF_MSG ? "" : ev.target.value.trim());
+  const mt = document.getElementById("msgt"); if (mt) mt.onclick = () => { const m = document.getElementById("msgbox"); m.hidden = !m.hidden; };
+  const mg = document.getElementById("msg"); if (mg) mg.onchange = ev => put("tmsg", ev.target.value.trim() === DEF_MSG ? "" : ev.target.value.trim());
   app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const x = list[+b.dataset.w]; numsOf(x).forEach(n => open(n, x.name)); draw(); });
-  app.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { editing = list[+b.dataset.e]; showForm = true; draw(); window.scrollTo(0, 0); });
+  app.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { const x = list[+b.dataset.e]; go("add", {cls, grp}); editing = x; lastSaved = ""; draw(); });
   const fc = document.getElementById("f_cls");
   if (fc) fc.onchange = () => {
     document.getElementById("f_g0").innerHTML = grpOpts(fc.value, "", "Choose a group");
@@ -541,12 +556,12 @@ function drawStudents(top) {
     const ph = v("f_phone"), pa = v("f_parent");
     if ((ph && !intl(ph)) || (pa && !intl(pa))) { document.getElementById("perr").textContent = "Check the phone number (e.g. 01012345678)."; return; }
     f.querySelector(".go").textContent = "Saving...";
-    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: ["f_g0", "f_g1"].map(v).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : ""}, () => { editing = null; });
+    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: ["f_g0", "f_g1"].map(v).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : "", fee: v("f_fee")}, () => { const wasEdit = editing; lastSaved = v("f_name"); lastPick = {cls: v("f_cls"), g: v("f_g0")}; editing = null; if (wasEdit) history.back(); });
   };
   const del = document.getElementById("del");
   if (del) del.onclick = () => {
     if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = "Tap again to delete"; return; }
-    post({action: "delstudent", row: editing.row, oldName: editing.name}, () => { editing = null; showForm = false; });
+    post({action: "delstudent", row: editing.row, oldName: editing.name}, () => { editing = null; history.back(); });
   };
 }
 const last = g => g.list[g.list.length - 1];

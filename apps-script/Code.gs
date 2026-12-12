@@ -170,14 +170,14 @@ function getResults(pin) {
 }
 
 /** Students tab: Name | Class | Group | Student phone | Parent phone. Created empty the first time. */
-const STU_HEAD = ['Name', 'Class', 'Group (time)', 'Student phone', 'Parent phone'];
+const STU_HEAD = ['Name', 'Class', 'Group (time)', 'Student phone', 'Parent phone', 'Fee per month'];
 function stuSheet_() {
   const ss = SpreadsheetApp.getActive();
   let s = ss.getSheetByName('Students');
   if (!s) { s = ss.insertSheet('Students'); s.appendRow(STU_HEAD); }
-  if (String(s.getRange(1, 3).getValue()) !== STU_HEAD[2]) {
-    s.getRange(1, 1, 1, 5).setValues([STU_HEAD]);
-    s.getRange(1, 1, 1, 5).setFontWeight('bold').setBackground('#2350e6').setFontColor('#ffffff');
+  if (String(s.getRange(1, 6).getValue()) !== STU_HEAD[5]) {
+    s.getRange(1, 1, 1, 6).setValues([STU_HEAD]);
+    s.getRange(1, 1, 1, 6).setFontWeight('bold').setBackground('#2350e6').setFontColor('#ffffff');
     s.setFrozenRows(1); s.setColumnWidth(1, 240); s.setColumnWidth(2, 120); s.setColumnWidth(3, 140); s.setColumnWidth(4, 150); s.setColumnWidth(5, 150);
     s.getRange('D:E').setNumberFormat('@');
   }
@@ -188,13 +188,13 @@ function getStudents_() {
   const out = [];
   for (let i = 1; i < v.length; i++) {
     const r = v[i];
-    if (String(r[0]).trim()) out.push({row: i + 1, name: String(r[0]).trim(), cls: String(r[1] || '').trim(), group: String(r[2] || '').trim(), phone: String(r[3] || '').trim(), parent: String(r[4] || '').trim()});
+    if (String(r[0]).trim()) out.push({row: i + 1, name: String(r[0]).trim(), cls: String(r[1] || '').trim(), group: String(r[2] || '').trim(), phone: String(r[3] || '').trim(), parent: String(r[4] || '').trim(), fee: String(r[5] || '').trim()});
   }
   return out;
 }
 /** Teacher adds or edits a student (row given = edit that row). */
 function saveStudent_(b) {
-  const vals = [String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), String(b.cls || '').trim().slice(0, 40), String(b.group || '').trim().slice(0, 40), String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20), String(b.parent || '').replace(/[^\d+]/g, '').slice(0, 20)];
+  const vals = [String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), String(b.cls || '').trim().slice(0, 40), String(b.group || '').trim().slice(0, 40), String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20), String(b.parent || '').replace(/[^\d+]/g, '').slice(0, 20), String(b.fee || '').replace(/[^\d.]/g, '').slice(0, 10)];
   if (vals[0].length < 3) throw new Error('name');
   const s = stuSheet_();
   let row = Number(b.row) || 0;
@@ -204,7 +204,7 @@ function saveStudent_(b) {
     const hit = getStudents_().filter(function (x) { return (x.name + '|' + x.cls).toLowerCase() === k; })[0];
     if (hit) row = hit.row;
   }
-  if (row) s.getRange(row, 1, 1, 5).setValues([vals]); else s.appendRow(vals);
+  if (row) s.getRange(row, 1, 1, 6).setValues([vals]); else s.appendRow(vals);
 }
 function delStudent_(b) {
   const s = stuSheet_(), row = Number(b.row) || 0;
