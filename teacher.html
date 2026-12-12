@@ -118,22 +118,47 @@ function pinScreen(msg) {
   document.getElementById("f").onsubmit = e => { e.preventDefault(); put("tpin", document.getElementById("pin").value.trim()); load(); };
 }
 
-function load() {
+/* last data is kept on the phone: the page shows it at once, then refreshes from the Sheet */
+function load(force) {
   const pin = get("tpin");
   if (!pin) return pinScreen("");
-  app.innerHTML = `<div class="load">Loading...</div>`;
+  let cached = null; try { cached = JSON.parse(get("tcache") || "null"); } catch (e) {}
+  if (!D && cached) { D = cached; ready(); }
+  if (!D) app.innerHTML = `<div class="load">Loading...</div>`;
+  flush();
   fetch(API, {method: "POST", body: JSON.stringify({action: "results", pin})}).then(r => r.json()).then(d => {
     if (!d.ok) {
-      put("tpin", "");
+      put("tpin", ""); put("tcache", ""); D = null;
       return pinScreen(d.error === "nopin" ? "No PIN yet. Type a PIN in the Google Sheet: Settings tab, cell H8." : "Wrong PIN. Try again.");
     }
-    D = d;
-    const ids = quizIds();
-    if (!sel || !ids.includes(sel)) sel = ids[0] || "";
-    rf.hidden = false;
-    draw();
-  }).catch(() => { app.innerHTML = `<div class="load">No connection. <button class="go" id="rt" style="max-width:240px">Try again</button></div>`; document.getElementById("rt").onclick = load; });
+    const changed = JSON.stringify(d) !== JSON.stringify(D);
+    D = d; put("tcache", JSON.stringify(d));
+    const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (force || (changed && !typing && !showForm)) ready();
+  }).catch(() => {
+    if (D) return;
+    app.innerHTML = `<div class="load">No connection. <button class="go" id="rt" style="max-width:240px">Try again</button></div>`; document.getElementById("rt").onclick = load;
+  });
 }
+function ready() {
+  const ids = quizIds();
+  if (!sel || !ids.includes(sel)) sel = ids[0] || "";
+  rf.hidden = false;
+  draw();
+}
+/* saves made without internet wait on the phone and are sent later */
+const outbox = () => { try { return JSON.parse(get("toutbox") || "[]"); } catch (e) { return []; } };
+let flushing = false;
+function flush() {
+  const box = outbox();
+  if (!box.length || flushing) return;
+  flushing = true;
+  fetch(API, {method: "POST", body: JSON.stringify(box[0])}).then(r => r.json()).then(() => {
+    put("toutbox", JSON.stringify(outbox().slice(1))); flushing = false;
+    outbox().length ? flush() : load();
+  }).catch(() => { flushing = false; });
+}
+window.addEventListener("online", flush);
 
 function quizIds() {
   const s = new Set(Object.keys(D.titles));
@@ -150,11 +175,17 @@ function draw() {
 
 function post(body, done) {
   if (busy) return; busy = true;
-  fetch(API, {method: "POST", body: JSON.stringify(Object.assign({pin: get("tpin")}, body))}).then(r => r.json())
-    .then(d => { busy = false; if (!d.ok) throw 0; done(); load(); })
-    .catch(() => { busy = false; const e = document.getElementById("perr"); if (e) e.textContent = "Could not save. Check the internet and try again."; });
+  const full = Object.assign({pin: get("tpin")}, body);
+  fetch(API, {method: "POST", body: JSON.stringify(full)}).then(r => r.json(), () => {
+      /* no internet: keep it and send later */
+      put("toutbox", JSON.stringify(outbox().concat([full])));
+      busy = false; done(); draw();
+      const e = document.getElementById("perr"); if (e) { e.style.color = "var(--soft)"; e.textContent = "No internet: saved on this phone. It will be sent to the Sheet when you are online."; }
+      return null;
+    })
+    .then(d => { if (d === null) return; busy = false; if (!d.ok) throw 0; done(); load(true); })
+    .catch(() => { busy = false; const e = document.getElementById("perr"); if (e) e.textContent = "Could not save. Try again."; });
 }
-
 function drawPay(top) {
   const roster = D.students.length ? D.students : [...new Map(D.payments.map(p => [norm(p.name), {name: p.name, cls: p.cls}])).values()];
   const classes = [...new Set(roster.map(s => s.cls).filter(Boolean))].sort();
@@ -289,6 +320,7 @@ function drawAttSend(top) {
   const nx = q[attSent.i];
   app.innerHTML = top + `
     <h3 style="margin-top:4px">Attendance saved ✓</h3>
+    <p class="err" id="perr"></p>
     <div class="send">
       <h3 style="margin-top:0">Message the parents</h3>
       <div class="tabs">${[["all", "All parents"], ["abs", "Absent or with a note"]].map(([t, l]) => `<button class="tab ${attOnly === t ? "on" : ""}" data-o="${t}">${l}</button>`).join("")}</div>
@@ -385,9 +417,10 @@ function drawStudents(top) {
 const last = g => g.list[g.list.length - 1];
 const best = g => Math.max(...g.list.map(r => r.score / r.total));
 
-rf.onclick = load;
+rf.onclick = () => load(true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && D) load(); });
 load();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>
 </body>
