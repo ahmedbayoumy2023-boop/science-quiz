@@ -110,7 +110,7 @@ const grpOf = x => x.group || "";
 /* a student can be in more than one group: "Sat 4 pm + Tue 6 pm" */
 const nrm = g => String(g || "").toLowerCase().replace(/[\s\u00a0\u200f\u200e]+/g, " ").replace(/\s*-\s*/g, " - ").trim();
 /* map a student's group text to the real group (same time text or same group name), so one group never shows twice */
-const canon = (c, g) => { const n = nrm(g), r = (D && D.groups || []).find(y => y.cls === c && (nrm(y.grp) === n || (y.name && nrm(y.name) === n) || y.grp.split(" & ").some(d => nrm(d) === n))); return r ? r.grp : g; };
+const canon = (c, g) => { const n = nrm(g), r = (D && D.groups || []).find(y => y.cls === c && (nrm(y.grp) === n || (y.name && nrm(y.name) === n) || y.grp.split(" & ").some(d => nrm(d) === n) || (n.length >= 20 && nrm(y.grp).startsWith(n)))); return r ? r.grp : g; };
 const grpsOf = x => grpOf(x).split(/\s*[+,،]\s*/).map(g => g.trim()).filter(Boolean).map(g => canon(x.cls, g));
 const local = n => n && n.startsWith("20") ? "0" + n.slice(2) : n;
 const filt = x => (!cls || x.cls === cls) && (!grp || grpsOf(x).includes(grp));
@@ -481,7 +481,7 @@ function payInfo(st) {
   const pays = D.payments.filter(p => norm(p.name) === norm(st.name));
   const lastPay = pays.length ? pays[pays.length - 1].t : 0;
   const gs = grpsOf(st);
-  const n = D.sessions.filter(x => x.t > lastPay && (x.name ? norm(x.name) === norm(st.name) : (!x.cls || !st.cls || x.cls === st.cls) && (!gs.length || !x.group || gs.includes(x.group)))).reduce((a, x) => a + (x.n || 1), 0);
+  const n = D.sessions.filter(x => x.t > lastPay && (x.name ? norm(x.name) === norm(st.name) : (!x.cls || !st.cls || x.cls === st.cls) && (!gs.length || !x.group || gs.includes(canon(x.cls || st.cls, x.group))))).reduce((a, x) => a + (x.n || 1), 0);
   return {lastPay, n, count: pays.length, due: !pays.length || n >= 8};
 }
 function drawPay(top) {
