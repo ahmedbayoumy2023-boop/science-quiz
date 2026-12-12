@@ -74,6 +74,10 @@ button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;t
 .hi{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .link{background:none;border:0;min-height:44px;color:var(--bg);font-weight:700;font-size:15px;padding:0 4px}
 .install{width:100%;margin-top:16px;background:var(--bg);color:#fff;font-weight:800;font-size:18px}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.chip{padding:4px 12px;border-radius:20px;background:var(--line);font-weight:800;font-size:16px}
+.chip.last{background:var(--bg);color:#fff}
+.arr{color:var(--soft);font-weight:800}
 .hint{margin-top:14px;font-size:14px;color:var(--soft);text-align:center}
 .load{flex:1;display:grid;place-items:center;color:var(--soft);font-weight:700}
 .spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--bg);border-radius:50%;animation:s 0.8s linear infinite;margin:0 auto 12px}
@@ -106,6 +110,13 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+/* attempts per quiz: {id: [{score,total,at}]} (keeps old "done" data) */
+function attempts() {
+  let a = store.get("attempts", null);
+  if (!a) { a = {}; const d = store.get("done", {}); for (const k in d) a[k] = [{score: d[k].score, total: d[k].total, at: 0}]; store.set("attempts", a); }
+  return a;
+}
+const chips = list => list.map((r, i) => `<span class="chip${i === list.length - 1 ? " last" : ""}">${r.score}/${r.total}</span>`).join('<span class="arr">→</span>');
 const loading = () => { app.innerHTML = `<div class="load"><div><div class="spin"></div>Loading...</div></div>`; };
 const isApp = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone;
 
@@ -167,23 +178,24 @@ function home() {
   if (!app.querySelector(".cards")) loading();
   fetch(`${API}?api=list`).then(r => r.json()).then(d => {
     if (view !== "home") return;
-    const done = store.get("done", {});
+    const done = attempts();
     const list = d.quizzes || [];
     const firstNew = list.find(q => !done[q.id]);
     app.innerHTML = `
       <div class="wrap">
         <div class="hi"><h2>Hi, ${esc(me.name.split(" ")[0])}!</h2><button class="link" id="chg">Change name</button></div>
-        <p style="color:var(--soft)">${firstNew ? "Choose a quiz. The newest one is on top." : "You finished all the quizzes. Well done!"}</p>
+        <p style="color:var(--soft)">${firstNew ? "Choose a quiz. The newest one is on top." : "You did all the quizzes. You can try any of them again."}</p>
         <div class="cards">${list.map(q => {
           const r = done[q.id];
           const cls = r ? "done" : (firstNew && q.id === firstNew.id ? "new" : "");
-          const tag = r ? `${r.score}/${r.total} ✔` : (cls === "new" ? "NEW" : "");
-          return `<button class="card ${cls}" data-id="${esc(q.id)}" ${r ? "disabled" : ""}><span class="ic">${esc(q.id)}</span><span><b>${esc(q.title)}</b><small>${q.count} questions · ${q.seconds} seconds each</small></span>${tag ? `<span class="tag">${tag}</span>` : ""}</button>`;
+          const tag = r ? `${r[r.length - 1].score}/${r[r.length - 1].total}` : (cls === "new" ? "NEW" : "");
+          const sub = r ? `Tried ${r.length} time${r.length > 1 ? "s" : ""} · tap to try again` : `${q.count} questions · ${q.seconds} seconds each`;
+          return `<button class="card ${cls}" data-id="${esc(q.id)}"><span class="ic">${r ? "✔" : esc(q.id)}</span><span><b>${esc(q.title)}</b><small>${sub}</small></span>${tag ? `<span class="tag">${tag}</span>` : ""}</button>`;
         }).join("") || `<p>No quizzes yet. Check again later.</p>`}</div>
         <div id="instbox"></div>
       </div>`;
     document.getElementById("chg").onclick = () => askName(home);
-    app.querySelectorAll(".card:not([disabled])").forEach(c => c.onclick = () => { goFull(); openQuiz(c.dataset.id); });
+    app.querySelectorAll(".card").forEach(c => c.onclick = () => { goFull(); openQuiz(c.dataset.id); });
     showInstall();
   }).catch(() => offline(home));
 }
@@ -204,18 +216,18 @@ function openQuiz(id) {
     if (!d.questions || !d.questions.length) { app.innerHTML = `<div class="wrap"><h2>No questions yet</h2><button class="again" id="bk">Back to quizzes</button></div>`; document.getElementById("bk").onclick = home; return; }
     CONFIG = {id: String(id), title: d.title, seconds: d.seconds || 20, doctorPhone: d.phone || ""};
     QUESTIONS = d.questions;
-    const r = store.get("done", {})[CONFIG.id];
+    const r = attempts()[CONFIG.id];
     app.innerHTML = `
       <div class="wrap">
         <h2>${esc(d.title)}</h2>
         <p style="color:var(--soft)">${QUESTIONS.length} questions · ${esc(me.name)}</p>
-        ${r ? `<p style="margin-top:10px;font-weight:700;color:var(--ok)">You already did this quiz: ${r.score}/${r.total}</p>` : ""}
+        ${r ? `<p style="margin-top:12px;font-weight:700">Your scores so far:</p><div class="chips">${chips(r)}</div>` : ""}
         <ul class="rules">
           <li>You have ${CONFIG.seconds} seconds for each question</li>
           <li>If time runs out, the answer counts as wrong</li>
           <li>You cannot go back to a previous question</li>
         </ul>
-        <button class="go" id="gobtn">Start the quiz</button>
+        <button class="go" id="gobtn">${r ? "Try again" : "Start the quiz"}</button>
         <button class="again" id="bk">Back to quizzes</button>
       </div>`;
     document.getElementById("bk").onclick = home;
@@ -289,7 +301,8 @@ addEventListener("resize", () => { if (app.querySelector(".q")) fit(); });
 function finish() {
   view = "result";
   const n = st.qs.length, pct = Math.round(st.score / n * 100);
-  const doneMap = store.get("done", {}); doneMap[CONFIG.id] = {score: st.score, total: n}; store.set("done", doneMap);
+  const all = attempts(); const prev = (all[CONFIG.id] || []).slice(); all[CONFIG.id] = prev.concat([{score: st.score, total: n, at: Date.now()}]); store.set("attempts", all);
+  const hist = all[CONFIG.id];
   const praise = pct >= 90 ? "Excellent! Well done" : pct >= 75 ? "Very good, keep it up" : pct >= 50 ? "Good, revise a little more" : "Study again and try harder";
   const text = `Name: ${st.name}${st.cls ? "\nClass: " + st.cls : ""}\n${CONFIG.title}\nScore: ${st.score} / ${n} (${pct}%)`;
   const wa = "https://wa.me/" + CONFIG.doctorPhone.replace(/\D/g, "") + "?text=" + encodeURIComponent(text);
@@ -298,13 +311,16 @@ function finish() {
       <h2>${esc(st.name)}</h2>
       <p class="big">${st.score}/${n}</p>
       <p style="font-size:20px;font-weight:700">${pct}% · ${praise}</p>
+      ${prev.length ? `<p style="margin-top:14px;font-weight:700">Old and new scores</p><div class="chips" style="justify-content:center">${chips(hist)}</div>` : ""}
       <p id="saved" style="margin-top:12px;color:var(--soft)">Saving your score...</p>
       ${CONFIG.doctorPhone ? `<a class="wa" href="${wa}">Send my score to Dr. Amna on WhatsApp</a>` : ""}
-      <button class="go" id="bk">Back to quizzes</button>
+      <button class="go" id="again">Try this quiz again</button>
+      <button class="again" id="bk">Back to quizzes</button>
     </div>
     <ul class="list">${st.log.map(l => `<li class="${l.ok ? "" : "w"}">${l.ok ? "✔" : "✘"} ${esc(l.q)}<small>${l.ok ? "" : "Your answer: " + esc(l.chosen ?? "no answer") + " · "}Correct: ${esc(l.right)}</small></li>`).join("")}</ul>`;
   document.getElementById("bk").onclick = home;
-  const res = {quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
+  document.getElementById("again").onclick = () => openQuiz(CONFIG.id);
+  const res = {attempt: hist.length, quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
   const el = document.getElementById("saved");
   const send = () => {
     el.textContent = "Saving your score..."; el.style.color = "var(--soft)";
