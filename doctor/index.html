@@ -72,6 +72,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .chipsrow{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-top:10px}
 .gchip{flex:none;border:2px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font-weight:700;color:var(--ink);white-space:nowrap}
 .gchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.slot select{font-size:15px;padding:10px 4px}
 .load{display:grid;place-items:center;padding:60px 0;color:var(--soft);font-weight:700}
 </style>
 </head>
@@ -102,8 +103,10 @@ const filt = x => (!cls || x.cls === cls) && (!grp || grpsOf(x).includes(grp));
 /* every class + group time, e.g. "Prep 1 · Sat 4:00 pm" */
 function groupList() {
   const m = new Map();
+  (D.groups || []).forEach(g => { const k = g.cls + "|" + g.grp; if (!m.has(k)) m.set(k, {cls: g.cls, grp: g.grp, n: 0, row: g.row}); });
   D.students.forEach(x => { const gs = grpsOf(x); (gs.length ? gs : [""]).forEach(g => { const k = x.cls + "|" + g; if (!m.has(k)) m.set(k, {cls: x.cls, grp: g, n: 0}); m.get(k).n++; }); });
-  return [...m.values()].sort((a, b) => (CLASSES.indexOf(a.cls) - CLASSES.indexOf(b.cls)) || a.grp.localeCompare(b.grp));
+  const DO = d => DAYS.indexOf(d.split(" ")[0]), TO = d => TIMES.indexOf(d.split(" ").slice(1, 3).join(" "));
+  return [...m.values()].sort((a, b) => (CLASSES.indexOf(a.cls) - CLASSES.indexOf(b.cls)) || (DO(a.grp) - DO(b.grp)) || (TO(a.grp) - TO(b.grp)));
 }
 const gLabel = g => [g.cls, g.grp || "no time yet"].filter(Boolean).join(" · ");
 function filters(noSearch) {
@@ -222,13 +225,54 @@ function drawQuizList() {
     return `<button class="mbtn" data-qi="${esc(id)}"><span class="mi">📝</span><span><b>${esc(D.titles[id] || "Quiz " + id)}</b><small>${n} solved${D.students.length ? ` · ${Math.max(0, D.students.length - n)} not yet` : ""}</small></span><span class="go2">›</span></button>`; }).join("") || `<p class="empty">No quizzes yet.</p>`}</div>`;
   app.querySelectorAll("[data-qi]").forEach(b => b.onclick = () => { sel = b.dataset.qi; go("quizr", {cls: "", grp: ""}); });
 }
+let newGroup = false, nDays = 1;
+/* length of a class, e.g. "Sat 4:00 pm - 6:00 pm" -> 2 hours */
+const slotHours = sl => { const m = sl.match(/(\d{1,2}:\d{2} [ap]m) - (\d{1,2}:\d{2} [ap]m)/); return m ? (TIMES.indexOf(m[2]) - TIMES.indexOf(m[1])) / 2 : 0; };
+const hrs = h => h === 1 ? "1 hour" : h % 1 ? h + " hours" : h + " hours";
+const slotsOf = g => String(g || "").split(/\s*&\s*/).filter(Boolean);
 function drawGroups() {
   const gl = groupList();
-  app.innerHTML = `<div class="menu">${gl.map((g, i) => { const st = D.students.filter(x => x.cls === g.cls && (g.grp ? grpsOf(x).includes(g.grp) : !grpsOf(x).length)); const due = st.filter(x => payInfo(x).due).length;
-      return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${esc(gLabel(g))}</b><small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
-    || `<p class="empty">No groups yet. Add students and choose their day and time.</p>${mbtn("students", "👥", "Students", "Add your students")}`}</div>`;
+  app.innerHTML = `<button class="act" id="ng" style="width:100%;margin-bottom:12px">${newGroup ? "Close" : "+ New group"}</button>
+    ${newGroup ? `<form class="form" id="gf" style="margin:0 0 14px">
+      <div class="full"><label>Grade</label><select id="g_cls">${CLASSES.map(c => `<option>${c}</option>`).join("")}</select></div>
+      ${[0, 1, 2].slice(0, nDays).map(k => `<div class="full slot" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:6px">
+        <div><label>Day ${k + 1}</label><select id="g_day${k}"><option value="">Day</option>${DAYS.map(d => `<option>${d}</option>`).join("")}</select></div>
+        <div><label>From</label><select id="g_from${k}"><option value="">From</option>${TIMES.map(t => `<option>${t}</option>`).join("")}</select></div>
+        <div><label>To</label><select id="g_to${k}"><option value="">To</option>${TIMES.map(t => `<option>${t}</option>`).join("")}</select></div></div>`).join("")}
+      ${nDays < 3 ? `<button type="button" class="link full" id="addday">+ Add another day</button>` : ""}
+      <button class="go full" style="margin-top:4px">Save group</button>
+    </form><p class="err" id="perr"></p>` : ""}
+    <div class="menu">${gl.map((g, i) => { const st = D.students.filter(x => x.cls === g.cls && (g.grp ? grpsOf(x).includes(g.grp) : !grpsOf(x).length)); const due = st.filter(x => payInfo(x).due).length;
+      return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)} · ${hrs(slotHours(sl))}${slotHours(sl) >= 2 ? ' <span style="color:var(--blue)">(double)</span>' : ""}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
+    || `<p class="empty">No groups yet. Tap "+ New group" to make the first one.</p>`}</div>`;
   app.querySelectorAll("[data-gi]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.gi]; go("group", {cls: g.cls, grp: g.grp}); });
+  document.getElementById("ng").onclick = () => { newGroup = !newGroup; nDays = 1; draw(); };
+  const ad = document.getElementById("addday");
+  if (ad) ad.onclick = () => {
+    const keep = {}; app.querySelectorAll("#gf select").forEach(x => keep[x.id] = x.value);
+    nDays++; draw();
+    for (const id in keep) { const x = document.getElementById(id); if (x) x.value = keep[id]; }
+  };
+  const gf = document.getElementById("gf");
+  if (gf) gf.onsubmit = ev => {
+    ev.preventDefault();
+    const v = id => document.getElementById(id).value;
+    const pe = document.getElementById("perr"), slots = [];
+    for (let k = 0; k < nDays; k++) {
+      const d = v("g_day" + k), f = v("g_from" + k), t = v("g_to" + k);
+      if (!d && !f && !t) continue;
+      if (!d || !f || !t) { pe.textContent = `Choose the day, start and end time (day ${k + 1}).`; return; }
+      if (TIMES.indexOf(t) <= TIMES.indexOf(f)) { pe.textContent = `The end time must be after the start time (day ${k + 1}).`; return; }
+      slots.push(`${d} ${f} - ${t}`);
+    }
+    if (!slots.length) { pe.textContent = "Choose at least one day."; return; }
+    const name = slots.join(" & ");
+    if (gl.some(g => g.cls === v("g_cls") && g.grp === name)) { pe.textContent = "This group already exists."; return; }
+    gf.querySelector(".go").textContent = "Saving...";
+    post({action: "group", cls: v("g_cls"), slots}, () => { newGroup = false; nDays = 1; });
+  };
 }
+const grow = () => { const g = (D.groups || []).find(g => g.cls === cls && g.grp === grp); return g ? g.row : 0; };
 function drawGroup() {
   const st = D.students.filter(filt), due = st.filter(x => payInfo(x).due).length;
   const last = D.sessions.filter(x => !x.name && x.cls === cls && (!grp || x.group === grp)).map(x => x.t).sort().pop();
@@ -237,7 +281,13 @@ function drawGroup() {
     ${mbtn("students", "👥", "Students", `${st.length} in this group`, false, true)}
     ${mbtn("pay", "💰", "Payments", due ? `${due} must pay now` : "Everyone paid", due, true)}
     ${mbtn("students", "📲", "Send the app", "To parents on WhatsApp", false, true, true)}
-  </div>`;
+  </div>
+  ${!st.length && grow() ? `<button class="link" id="dg" style="color:var(--bad);margin-top:12px">Delete this group</button><p class="err" id="perr"></p>` : ""}`;
+  const dg = document.getElementById("dg");
+  if (dg) dg.onclick = () => {
+    if (!dg.dataset.sure) { dg.dataset.sure = 1; dg.textContent = "Tap again to delete the group"; return; }
+    post({action: "delgroup", row: grow(), cls, grp}, () => { history.back(); });
+  };
 }
 
 function post(body, done) {
@@ -348,7 +398,11 @@ function drawAtt(top) {
   const roster = D.students.filter(filt).sort((a, b) => a.name.localeCompare(b.name));
   if (attSent) return drawAttSend(top);
   const key = cls + "|" + grp;
-  if (!att || att.key !== key) att = {key, m: {}};
+  if (!att || att.key !== key) {
+    att = {key, m: {}};
+    const today = DAYS[(new Date().getDay() + 1) % 7], sl = slotsOf(grp).find(x => x.startsWith(today + " "));
+    attDouble = sl ? slotHours(sl) >= 2 : false;
+  }
   const st = x => att.m[norm(x.name)] || (att.m[norm(x.name)] = {present: true, note: ""});
   const absN = roster.filter(x => !st(x).present).length;
   app.innerHTML = top + filters(true) + `
@@ -363,7 +417,7 @@ function drawAtt(top) {
       <button class="ed" data-n="${i}">${a.note ? "Note ✓" : "Note"}</button>
       <button class="tog ${a.present ? "" : "abs"}" data-p="${i}">${a.present ? "Present" : "Absent"}</button>
       ${a.open || a.note ? `<input class="noteIn" data-ni="${i}" placeholder="Note for the parent (optional)" value="${esc(a.note)}">` : ""}</div>`; }).join("") || `<p class="empty">No students in this group yet.</p><button class="act" id="goadd" style="width:100%">+ Add students</button>`}
-    ${roster.length ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" id="dbl" style="width:auto" ${attDouble ? "checked" : ""}> Double session (counts 2)</label>
+    ${roster.length ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" id="dbl" style="width:auto" ${attDouble ? "checked" : ""}> Double class (counts 2)${attDouble ? " · ticked because today's class is 2 hours or more" : ""}</label>
     <button class="go" id="save">Save attendance${grp ? " · " + esc(grp) : ""}</button>
     <p class="note">Saving also counts this class for payments. Then you can send each parent a WhatsApp message.</p>` : ""}`;
   bindFilters();
@@ -413,6 +467,11 @@ function slotPick(g, k) {
     <select id="f_day${k}"><option value="">Day</option>${DAYS.map(d => `<option ${d === day ? "selected" : ""}>${d}</option>`).join("")}</select>
     <select id="f_time${k}"><option value="">Time</option>${extra.concat(TIMES).map(t => `<option ${t === time ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
 }
+function grpOpts(c, val, empty) {
+  const gs = groupList().filter(g => g.cls === c && g.grp).map(g => g.grp);
+  if (val && !gs.includes(val)) gs.unshift(val);
+  return `<option value="">${empty}</option>` + gs.map(g => `<option ${g === val ? "selected" : ""}>${esc(g)}</option>`).join("");
+}
 const slotVal = k => { const d = document.getElementById("f_day" + k).value, t = document.getElementById("f_time" + k).value; return d && t ? d + " " + t : ""; };
 
 /* ---------- Students: add / edit, and send the app on WhatsApp ---------- */
@@ -431,8 +490,9 @@ function drawStudents(top) {
     ${showForm ? `<form class="form" id="sf">
       <div class="full"><label>Student name</label><input id="f_name" required value="${esc(e.name)}" placeholder="Full name"></div>
       <div><label>Grade</label><select id="f_cls">${CLASSES.concat(CLASSES.includes(e.cls) || !e.cls ? [] : [e.cls]).map(c => `<option ${c === e.cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
-      <div class="full"><label>Group (day and time)</label>${slotPick(grpsOf(e)[0], 0)}</div>
-      <div class="full"><label>Second group (only if the student takes double)</label>${slotPick(grpsOf(e)[1], 1)}</div>
+      <div class="full"><label>Group</label><select id="f_g0">${grpOpts(e.cls || CLASSES[0], grpsOf(e)[0], "Choose a group")}</select></div>
+      <div class="full"><label>Second group (only if the student takes double)</label><select id="f_g1">${grpOpts(e.cls || CLASSES[0], grpsOf(e)[1], "None")}</select></div>
+      <p class="note full" id="nog" style="margin:0" ${groupList().some(g => g.cls === (e.cls || CLASSES[0]) && g.grp) ? "hidden" : ""}>No groups for this grade yet. Make one first: Home › Groups › + New group.</p>
       <div><label>Student phone</label><input id="f_phone" type="tel" inputmode="tel" value="${esc(local(e.phone))}" placeholder="01xxxxxxxxx"></div>
       <div><label>Parent phone</label><input id="f_parent" type="tel" inputmode="tel" value="${esc(local(e.parent))}" placeholder="01xxxxxxxxx"></div>
       <button class="go full" style="margin-top:4px">${editing ? "Save changes" : "Save student"}</button>
@@ -467,6 +527,12 @@ function drawStudents(top) {
   document.getElementById("msg").onchange = ev => put("tmsg", ev.target.value.trim() === DEF_MSG ? "" : ev.target.value.trim());
   app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const x = list[+b.dataset.w]; numsOf(x).forEach(n => open(n, x.name)); draw(); });
   app.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { editing = list[+b.dataset.e]; showForm = true; draw(); window.scrollTo(0, 0); });
+  const fc = document.getElementById("f_cls");
+  if (fc) fc.onchange = () => {
+    document.getElementById("f_g0").innerHTML = grpOpts(fc.value, "", "Choose a group");
+    document.getElementById("f_g1").innerHTML = grpOpts(fc.value, "", "None");
+    document.getElementById("nog").hidden = groupList().some(g => g.cls === fc.value && g.grp);
+  };
   const f = document.getElementById("sf");
   if (f) f.onsubmit = ev => {
     ev.preventDefault();
@@ -475,7 +541,7 @@ function drawStudents(top) {
     const ph = v("f_phone"), pa = v("f_parent");
     if ((ph && !intl(ph)) || (pa && !intl(pa))) { document.getElementById("perr").textContent = "Check the phone number (e.g. 01012345678)."; return; }
     f.querySelector(".go").textContent = "Saving...";
-    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: [0, 1].map(slotVal).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : ""}, () => { editing = null; });
+    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: ["f_g0", "f_g1"].map(v).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : ""}, () => { editing = null; });
   };
   const del = document.getElementById("del");
   if (del) del.onclick = () => {
