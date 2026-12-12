@@ -78,6 +78,9 @@ button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;t
 .chip{padding:4px 12px;border-radius:20px;background:var(--line);font-weight:800;font-size:16px}
 .chip.last{background:var(--bg);color:#fff}
 .arr{color:var(--soft);font-weight:800}
+.names{display:grid;gap:8px;margin-top:12px;max-height:55vh;overflow:auto}
+.nm{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:52px;color:var(--ink);font-size:17px}
+.nm small{color:var(--soft);font-size:14px;flex:none}
 .hint{margin-top:14px;font-size:14px;color:var(--soft);text-align:center}
 .load{flex:1;display:grid;place-items:center;color:var(--soft);font-weight:700}
 .spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--bg);border-radius:50%;animation:s 0.8s linear infinite;margin:0 auto 12px}
@@ -144,14 +147,45 @@ function showInstall() {
 }
 
 /* ---------- student name (asked once) ---------- */
+/* If the Students tab has names, the student picks theirs; otherwise they type it. */
 function askName(next) {
   view = "name";
   titleEl.textContent = "Science Quiz";
+  loading();
+  fetch(`${API}?api=students`).then(r => r.json()).then(d => {
+    const list = (d.students || []);
+    list.length ? pickName(list, next) : typeName(next);
+  }).catch(() => typeName(next));
+}
+
+function pickName(list, next) {
+  app.innerHTML = `
+    <div class="wrap">
+      <h2>Welcome!</h2>
+      <p style="color:var(--soft)">Find your name and tap it. You only do this once.</p>
+      <label for="sr">Search your name</label>
+      <input id="sr" placeholder="Type the first letters..." autocomplete="off">
+      <div class="names" id="nl"></div>
+      <button class="link" id="other">My name is not in the list</button>
+    </div>`;
+  const nl = document.getElementById("nl"), sr = document.getElementById("sr");
+  const draw = () => {
+    const q = sr.value.trim().toLowerCase();
+    const f = list.filter(x => !q || x.name.toLowerCase().includes(q)).slice(0, 60);
+    nl.innerHTML = f.map((x, i) => `<button class="nm" data-i="${list.indexOf(x)}"><b>${esc(x.name)}</b>${x.cls ? `<small>${esc(x.cls)}</small>` : ""}</button>`).join("") || `<p style="color:var(--soft);padding:8px 0">No name found.</p>`;
+    nl.querySelectorAll(".nm").forEach(b => b.onclick = () => { const x = list[+b.dataset.i]; store.set("student", {name: x.name, cls: x.cls}); next(); });
+  };
+  sr.addEventListener("input", draw);
+  document.getElementById("other").onclick = () => typeName(next);
+  draw();
+}
+
+function typeName(next) {
   const me = store.get("student", {name: "", cls: ""});
   app.innerHTML = `
     <div class="wrap">
       <h2>Welcome!</h2>
-      <p style="color:var(--soft)">Write your name once. Dr. Amna will see it with your scores.</p>
+      <p style="color:var(--soft)">Write your full name once. Dr. Amna will see it with your scores.</p>
       <form id="f">
         <label for="nm">Your full name</label>
         <input id="nm" autocomplete="name" required placeholder="e.g. Mohamed Ahmed Ali" value="${esc(me.name)}">

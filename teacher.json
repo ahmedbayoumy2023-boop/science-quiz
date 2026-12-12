@@ -1,0 +1,14 @@
+{
+  "name": "Dr. Amna - Results",
+  "short_name": "Results",
+  "start_url": "./teacher.html",
+  "id": "./teacher.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14327f",
+  "theme_color": "#14327f",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

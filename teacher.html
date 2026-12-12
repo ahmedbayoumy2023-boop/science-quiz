@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14327f">
+<title>Results - Dr. Amna</title>
+<link rel="manifest" href="teacher.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#14327f;--acc:#ffd23f;--ink:#0f1b3d;--soft:#5a6688;--line:#dfe5f5;--ok:#17a34a;--bad:#e5383b;--blue:#2350e6}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;color:#fff;padding:12px 16px;max-width:1100px;width:100%;margin:0 auto}
+header h1{font-size:20px;font-weight:800;flex:1}
+header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:12px;min-height:40px;padding:0 14px;font:inherit;font-weight:700}
+main{flex:1;background:#fff;border-radius:20px 20px 0 0;padding:16px;max-width:1100px;width:100%;margin:0 auto}
+@media(min-width:700px){main{border-radius:20px;margin-bottom:16px;padding:24px}}
+h2{font-size:26px;font-weight:800;margin-bottom:6px}
+h3{font-size:18px;font-weight:800;margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+input,select{font:inherit;font-size:17px;padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);width:100%}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.go{width:100%;margin-top:14px;background:var(--acc);border:0;border-radius:14px;min-height:52px;font-size:18px;font-weight:800}
+.err{color:var(--bad);font-weight:700;margin-top:10px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.tab{flex:none;border:2px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font-weight:700;color:var(--ink)}
+.tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{border-radius:16px;background:#f3f6ff;padding:12px;text-align:center}
+.stat b{display:block;font-size:30px;line-height:1.1;font-weight:800;color:var(--blue)}
+.stat.no b{color:var(--bad)}
+.stat small{color:var(--soft);font-weight:700}
+.tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .who{flex:1}
+.row .who b{display:block}
+.row .who small{color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:center}
+.chip{padding:3px 10px;border-radius:20px;background:var(--line);font-weight:800;font-size:14px}
+.chip.last{background:var(--blue);color:#fff}
+.chip.low{background:#fde6e6;color:var(--bad)}
+.arr{color:var(--soft);font-size:12px}
+.pill{font-size:13px;padding:2px 10px;border-radius:20px;background:#f3f6ff;color:var(--soft);font-weight:700}
+.miss .who b{color:var(--bad)}
+.empty{color:var(--soft);padding:10px 0}
+.note{color:var(--soft);font-size:14px;margin-top:16px}
+.modes{margin-bottom:12px}
+.act{border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;min-height:48px;padding:0 10px}
+.paybtn{flex:none;border:0;border-radius:12px;background:var(--ok);color:#fff;font-weight:800;min-height:44px;padding:0 14px}
+.sure{background:var(--acc)!important;color:#1a1400!important}
+.load{display:grid;place-items:center;padding:60px 0;color:var(--soft);font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>Students' results</h1><button id="rf" hidden>Refresh</button></header>
+<main id="app"><div class="load">Loading...</div></main>
+<script>
+{
+const API = "https://script.google.com/macros/s/AKfycbwlafrjFb9HK3rjS4k-xZIUMFm_1suStHmXbsnUAozZDnWq2A0QwcoNNAYOpfRFJILT/exec";
+const app = document.getElementById("app"), rf = document.getElementById("rf");
+const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const norm = s => String(s).trim().toLowerCase().replace(/\s+/g, " ");
+const get = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const put = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+let D = null, sel = "", search = "", cls = "", mode = "quiz", busy = false;
+
+function pinScreen(msg) {
+  rf.hidden = true;
+  app.innerHTML = `
+    <form id="f" style="max-width:420px;margin:30px auto">
+      <h2>Dr. Amna</h2>
+      <p style="color:var(--soft)">Enter your PIN to see the results.</p>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" style="margin-top:14px">
+      <button class="go">Open</button>
+      ${msg ? `<p class="err">${msg}</p>` : ""}
+    </form>`;
+  document.getElementById("f").onsubmit = e => { e.preventDefault(); put("tpin", document.getElementById("pin").value.trim()); load(); };
+}
+
+function load() {
+  const pin = get("tpin");
+  if (!pin) return pinScreen("");
+  app.innerHTML = `<div class="load">Loading...</div>`;
+  fetch(API, {method: "POST", body: JSON.stringify({action: "results", pin})}).then(r => r.json()).then(d => {
+    if (!d.ok) {
+      put("tpin", "");
+      return pinScreen(d.error === "nopin" ? "No PIN yet. Type a PIN in the Google Sheet: Settings tab, cell H8." : "Wrong PIN. Try again.");
+    }
+    D = d;
+    const ids = quizIds();
+    if (!sel || !ids.includes(sel)) sel = ids[0] || "";
+    rf.hidden = false;
+    draw();
+  }).catch(() => { app.innerHTML = `<div class="load">No connection. <button class="go" id="rt" style="max-width:240px">Try again</button></div>`; document.getElementById("rt").onclick = load; });
+}
+
+function quizIds() {
+  const s = new Set(Object.keys(D.titles));
+  D.rows.forEach(r => s.add(r.quiz));
+  s.delete("TEST");
+  return [...s].sort((a, b) => (Number(b) || 0) - (Number(a) || 0));
+}
+
+function draw() {
+  const top = `<div class="tabs modes"><button class="tab ${mode === "quiz" ? "on" : ""}" data-m="quiz">Quiz results</button><button class="tab ${mode === "pay" ? "on" : ""}" data-m="pay">Payments</button></div>`;
+  mode === "pay" ? drawPay(top) : drawQuiz(top);
+  app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; search = ""; draw(); });
+}
+
+function post(body, done) {
+  if (busy) return; busy = true;
+  fetch(API, {method: "POST", body: JSON.stringify(Object.assign({pin: get("tpin")}, body))}).then(r => r.json())
+    .then(d => { busy = false; if (!d.ok) throw 0; done(); load(); })
+    .catch(() => { busy = false; const e = document.getElementById("perr"); if (e) e.textContent = "Could not save. Check the internet and try again."; });
+}
+
+function drawPay(top) {
+  const roster = D.students.length ? D.students : [...new Map(D.payments.map(p => [norm(p.name), {name: p.name, cls: p.cls}])).values()];
+  const classes = [...new Set(roster.map(s => s.cls).filter(Boolean))].sort();
+  const amount = get("tamount");
+  const fmtD = t => t ? new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short"}) : "";
+  const info = st => {
+    const pays = D.payments.filter(p => norm(p.name) === norm(st.name));
+    const lastPay = pays.length ? pays[pays.length - 1].t : 0;
+    const n = D.sessions.filter(x => x.t > lastPay && (!x.cls || !st.cls || x.cls === st.cls)).length;
+    return {lastPay, n, count: pays.length, due: !pays.length || n >= 8};
+  };
+  let list = roster.filter(x => !cls || x.cls === cls).filter(x => !search || norm(x.name).includes(norm(search))).map(x => Object.assign({}, x, info(x)));
+  list.sort((a, b) => (b.due - a.due) || (b.n - a.n) || a.name.localeCompare(b.name));
+  const dueN = list.filter(x => x.due).length;
+  const sess = D.sessions.filter(x => !cls || !x.cls || x.cls === cls);
+  app.innerHTML = top + `
+    <div class="stats">
+      <div class="stat no"><b>${dueN}</b><small>must pay</small></div>
+      <div class="stat"><b>${list.length - dueN}</b><small>paid</small></div>
+      <div class="stat"><b>${sess.length}</b><small>sessions</small></div>
+    </div>
+    <div class="tools">
+      <input id="sr" placeholder="Search a name" value="${esc(search)}">
+      <select id="cl"><option value="">All classes</option>${classes.map(c => `<option ${c === cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+    </div>
+    <div class="tools">
+      <input id="amt" inputmode="numeric" placeholder="Amount for 8 sessions (EGP)" value="${esc(amount)}">
+      <button class="act" id="sess">+ Session today${cls ? " · " + esc(cls) : ""}</button>
+    </div>
+    <p class="err" id="perr"></p>
+    ${roster.length ? list.map((x, i) => `<div class="row ${x.due ? "miss" : ""}"><div class="who"><b>${esc(x.name)}</b><small>${esc(x.cls || "")}${x.cls ? " · " : ""}${x.count ? "Paid " + fmtD(x.lastPay) + " · " + x.n + " of 8 sessions" : "Not paid yet"}</small></div>${x.due ? `<button class="paybtn" data-i="${i}">Paid ✓</button>` : `<span class="chip last">${Math.max(0, 8 - x.n)} left</span>`}</div>`).join("") : `<p class="empty">Add your students' names in the Google Sheet (Students tab) first.</p>`}
+    <p class="note">Press "+ Session today" after each class. After 8 sessions the student shows in red as "must pay". Press "Paid ✓" when they pay. Everything is saved in the Google Sheet (Payments and Sessions tabs).</p>`;
+  const sr = document.getElementById("sr");
+  sr.oninput = () => { search = sr.value; const pos = sr.selectionStart; draw(); const n = document.getElementById("sr"); n.focus(); n.setSelectionRange(pos, pos); };
+  document.getElementById("cl").onchange = e => { cls = e.target.value; draw(); };
+  document.getElementById("amt").onchange = e => put("tamount", e.target.value.trim());
+  const sb = document.getElementById("sess");
+  sb.onclick = () => {
+    if (sb.dataset.sure) { sb.textContent = "Saving..."; post({action: "session", cls}, () => {}); return; }
+    sb.dataset.sure = 1; sb.textContent = "Tap again to confirm"; sb.classList.add("sure");
+  };
+  app.querySelectorAll(".paybtn").forEach(b => b.onclick = () => {
+    const x = list[+b.dataset.i];
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Confirm?"; b.classList.add("sure"); return; }
+    b.textContent = "Saving..."; post({action: "pay", name: x.name, cls: x.cls, amount: get("tamount")}, () => {});
+  });
+}
+
+function drawQuiz(top) {
+  const ids = quizIds();
+  const classes = [...new Set(D.students.map(s => s.cls).concat(D.rows.map(r => r.cls)).filter(Boolean))].sort();
+  const rows = D.rows.filter(r => r.quiz === sel).sort((a, b) => (a.t > b.t ? 1 : -1));
+  // group attempts by student
+  const by = new Map();
+  rows.forEach(r => { const k = norm(r.name); if (!by.has(k)) by.set(k, {name: r.name, cls: r.cls, list: []}); const g = by.get(k); g.list.push(r); if (r.cls) g.cls = r.cls; });
+  let solved = [...by.values()];
+  let missing = D.students.filter(s => !by.has(norm(s.name)));
+  const okCls = x => !cls || x.cls === cls, okQ = x => !search || norm(x.name).includes(norm(search));
+  solved = solved.filter(okCls).filter(okQ).sort((a, b) => best(b) - best(a));
+  missing = missing.filter(okCls).filter(okQ);
+  const total = D.students.filter(okCls).length;
+  const solvedAll = [...by.values()].filter(okCls);
+  const avg = solvedAll.length ? Math.round(solvedAll.reduce((n, g) => n + last(g).score / last(g).total, 0) / solvedAll.length * 100) : 0;
+  const fmt = t => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}); };
+
+  app.innerHTML = top + `
+    <div class="tabs">${ids.map(id => `<button class="tab ${id === sel ? "on" : ""}" data-id="${esc(id)}">${esc(D.titles[id] || "Quiz " + id)}</button>`).join("") || `<span class="empty">No quizzes yet.</span>`}</div>
+    <div class="stats">
+      <div class="stat"><b>${solvedAll.length}</b><small>solved</small></div>
+      <div class="stat no"><b>${total ? Math.max(0, D.students.filter(okCls).filter(s => !by.has(norm(s.name))).length) : "–"}</b><small>not yet</small></div>
+      <div class="stat"><b>${solvedAll.length ? avg + "%" : "–"}</b><small>average</small></div>
+    </div>
+    <div class="tools">
+      <input id="sr" placeholder="Search a name" value="${esc(search)}">
+      <select id="cl"><option value="">All classes</option>${classes.map(c => `<option ${c === cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+    </div>
+    <h3>Solved <span class="pill">${solved.length}</span></h3>
+    ${solved.map(g => `<div class="row"><div class="who"><b>${esc(g.name)}</b><small>${esc(g.cls || "")}${g.cls ? " · " : ""}${fmt(last(g).t)}${g.list.length > 1 ? " · " + g.list.length + " tries" : ""}</small></div><div class="chips">${g.list.map((r, i) => `<span class="chip${i === g.list.length - 1 ? " last" : ""}${r.score / r.total < .5 ? " low" : ""}">${r.score}/${r.total}</span>`).join('<span class="arr">→</span>')}</div></div>`).join("") || `<p class="empty">Nobody yet.</p>`}
+    <h3>Not solved yet <span class="pill">${missing.length}</span></h3>
+    ${D.students.length ? (missing.map(s => `<div class="row miss"><div class="who"><b>${esc(s.name)}</b><small>${esc(s.cls || "")}</small></div></div>`).join("") || `<p class="empty">Everyone solved it 🎉</p>`) : `<p class="empty">Add your students' names in the Google Sheet (Students tab) to see who has not solved yet.</p>`}
+    <p class="note">Last score is in blue. Red means less than half.</p>`;
+  app.querySelectorAll(".tab").forEach(b => b.onclick = () => { sel = b.dataset.id; draw(); });
+  const sr = document.getElementById("sr");
+  sr.oninput = () => { search = sr.value; const pos = sr.selectionStart; draw(); const n = document.getElementById("sr"); n.focus(); n.setSelectionRange(pos, pos); };
+  document.getElementById("cl").onchange = e => { cls = e.target.value; draw(); };
+}
+const last = g => g.list[g.list.length - 1];
+const best = g => Math.max(...g.list.map(r => r.score / r.total));
+
+rf.onclick = load;
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && D) load(); });
+load();
+}
+</script>
+</body>
+</html>
