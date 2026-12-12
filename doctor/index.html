@@ -298,6 +298,8 @@ let newGroup = false, nDays = 1;
 /* length of a class, e.g. "Sat 4:00 pm - 6:00 pm" -> 2 hours */
 const slotHours = sl => { const m = sl.match(/(\d{1,2}:\d{2} [ap]m) - (\d{1,2}:\d{2} [ap]m)/); return m ? (TIMES.indexOf(m[2]) - TIMES.indexOf(m[1])) / 2 : 0; };
 const hrs = h => h === 1 ? "1 hour" : h % 1 ? h + " hours" : h + " hours";
+/* a 2-hour class counts as 2 of the 8, a 3-hour class as 3; shorter classes count 1 */
+const classCount = sl => Math.min(4, Math.max(1, Math.floor(slotHours(sl || "") + 0.01)));
 const slotsOf = g => String(g || "").split(/\s*&\s*/).filter(Boolean);
 const todayName = () => DAYS[(new Date().getDay() + 1) % 7];
 const meetsToday = g => slotsOf(g.grp).some(x => x.startsWith(todayName() + " "));
@@ -323,7 +325,7 @@ function drawGroups() {
       <button class="go full" style="margin-top:4px">Save group</button>
     </form><p class="err" id="perr"></p>` : ""}
     <div class="menu">${gl.map((g, i) => { const st = D.students.filter(x => x.cls === g.cls && (g.grp ? grpsOf(x).includes(g.grp) : !grpsOf(x).length)); const due = st.filter(x => payInfo(x).due).length;
-      return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)} · ${hrs(slotHours(sl))}${slotHours(sl) >= 2 ? ' <span style="color:var(--blue)">(double)</span>' : ""}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
+      return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)} · ${hrs(slotHours(sl))}${classCount(sl) > 1 ? ` <span style="color:var(--blue)">(counts ${classCount(sl)})</span>` : ""}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
     || `<p class="empty">No groups yet. Tap "+ New group" to make the first one.</p>`}</div>`;
   app.querySelectorAll("[data-gi]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.gi]; go("group", {cls: g.cls, grp: g.grp}); });
   document.getElementById("ng").onclick = () => { newGroup = !newGroup; nDays = 1; draw(); };
@@ -481,7 +483,7 @@ function drawAtt(top) {
   if (!att || att.key !== key) {
     att = {key, m: {}};
     const today = DAYS[(new Date().getDay() + 1) % 7], sl = slotsOf(grp).find(x => x.startsWith(today + " "));
-    attDouble = sl ? slotHours(sl) >= 2 : false;
+    att.slot = sl || slotsOf(grp)[0] || "";
   }
   const st = x => att.m[norm(x.name)] || (att.m[norm(x.name)] = {present: true, note: ""});
   const absN = roster.filter(x => !st(x).present).length;
@@ -497,7 +499,8 @@ function drawAtt(top) {
       <button class="ed" data-n="${i}">${a.note ? "Note ✓" : "Note"}</button>
       <button class="tog ${a.present ? "" : "abs"}" data-p="${i}">${a.present ? "Present" : "Absent"}</button>
       ${a.open || a.note ? `<input class="noteIn" data-ni="${i}" placeholder="Note for the parent (optional)" value="${esc(a.note)}">` : ""}</div>`; }).join("") || `<p class="empty">No students in this group yet.</p><button class="act" id="goadd" style="width:100%">+ Add students</button>`}
-    ${roster.length ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" id="dbl" style="width:auto" ${attDouble ? "checked" : ""}> Double class (counts 2)${attDouble ? " · ticked because today's class is 2 hours or more" : ""}</label>
+    ${roster.length ? `${slotsOf(grp).length > 1 ? `<p style="font-weight:800;margin-top:14px">Which class is this?</p><div class="chipsrow" style="flex-wrap:wrap">${slotsOf(grp).map((sl, i) => `<button class="gchip ${sl === att.slot ? "on" : ""}" data-sl="${i}">${esc(sl)}</button>`).join("")}</div>` : ""}
+    <p style="margin-top:12px;padding:12px;border-radius:12px;background:#f3f6ff;font-weight:800">${att.slot ? `${esc(att.slot.replace(/^\w+ /, ""))} = ${hrs(slotHours(att.slot))}` : "This class"} → counts <span style="color:var(--blue)">${classCount(att.slot)} of the 8</span> for payments</p>
     <button class="go" id="save">Save attendance</button>
     <p class="note">Saving also counts this class for payments. Then you can send each parent a WhatsApp message.</p>` : ""}`;
   bindFilters();
@@ -505,13 +508,13 @@ function drawAtt(top) {
   app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.n]); a.open = true; draw(); const n = app.querySelector(`[data-ni="${b.dataset.n}"]`); n && n.focus(); });
   app.querySelectorAll("[data-ni]").forEach(n => n.oninput = () => { st(roster[+n.dataset.ni]).note = n.value; });
   const ga = document.getElementById("goadd"); if (ga) ga.onclick = () => go("add", {cls, grp});
-  const db = document.getElementById("dbl"); if (db) db.onchange = () => attDouble = db.checked;
+  app.querySelectorAll("[data-sl]").forEach(b => b.onclick = () => { att.slot = slotsOf(grp)[+b.dataset.sl]; draw(); });
   const sv = document.getElementById("save");
   if (sv) sv.onclick = () => {
     if (!sv.dataset.sure) { sv.dataset.sure = 1; sv.textContent = `Save? ${roster.length - absN} present, ${absN} absent`; sv.classList.add("sure"); return; }
     sv.textContent = "Saving...";
     const list = roster.map(x => ({name: x.name, cls: x.cls, parent: x.parent, present: st(x).present, note: st(x).note.trim()}));
-    post({action: "attend", cls, group: grp, n: attDouble ? 2 : 1, list}, () => { attSent = {list, i: 0}; att = null; attDouble = false; });
+    post({action: "attend", cls, group: grp, n: classCount(att.slot), list}, () => { attSent = {list, i: 0}; att = null; });
   };
 }
 function drawAttSend(top) {
