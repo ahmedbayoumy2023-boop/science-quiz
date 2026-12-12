@@ -192,7 +192,7 @@ function quizIds() {
 
 /* simple screens: a home menu, and a back arrow (the phone's back button works too) */
 let lastSaved = "", lastPick = {};
-const TITLES = {quizr: "Quiz results", add: "Add a student", home: "Dr. Amna", groups: "Groups", students: "All students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
+const TITLES = {attg: "Attendance", quizr: "Quiz results", add: "Add a student", home: "Dr. Amna", groups: "Groups", students: "All students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
 const bk = document.getElementById("bk"), ttl = document.getElementById("ttl");
 function go(m, opts) {
   stack.push({mode, cls, grp, sendOpen});
@@ -213,9 +213,9 @@ function draw() {
   bk.hidden = mode === "home";
   if (mode !== "home") document.getElementById("insthint").hidden = true;
   if (mode === "add" && editing) { ttl.textContent = "Edit student"; }
-  else ttl.textContent = mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
+  else ttl.textContent = mode === "att" && cls ? "Attendance · " + cls : mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
   const top = "";
-  mode === "home" ? drawHome() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizList() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
+  mode === "home" ? drawHome() : mode === "attg" ? drawAttGroups() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizList() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
   if (mode !== "add") lastSaved = "";
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go, b.dataset.keep ? {cls, grp, send: b.dataset.send} : {cls: "", grp: ""}));
 }
@@ -223,7 +223,8 @@ const mbtn = (go, icon, title, sub, warn, keep, send) => `<button class="mbtn ${
 function drawHome() {
   const gl = groupList(), due = D.students.filter(x => payInfo(x).due).length, q = quizIds().length;
   app.innerHTML = `<div class="menu">
-    ${mbtn("groups", "🕒", "Groups", `${gl.length} group${gl.length === 1 ? "" : "s"} · take attendance here`)}
+    ${mbtn("attg", "✅", "Attendance", todayN() ? `${todayN()} group${todayN() === 1 ? "" : "s"} today · tap to take attendance` : "Choose a group, everyone starts present")}
+    ${mbtn("groups", "🕒", "Groups", `${gl.length} group${gl.length === 1 ? "" : "s"} · make groups, payments, send the app`)}
     ${mbtn("add", "➕", "Add a student", "Name, grade, group, phones, fee")}
     ${mbtn("students", "👥", "All students", `${D.students.length} student${D.students.length === 1 ? "" : "s"} · ${D.students.reduce((a, x) => a + (Number(String(x.fee || "").replace(/[^\d.]/g, "")) || 0), 0).toLocaleString("en")} EGP a month`)}
     ${mbtn("quiz", "📝", "Quizzes", `${q} quiz${q === 1 ? "" : "zes"} · who solved and who didn't`)}
@@ -241,6 +242,17 @@ let newGroup = false, nDays = 1;
 const slotHours = sl => { const m = sl.match(/(\d{1,2}:\d{2} [ap]m) - (\d{1,2}:\d{2} [ap]m)/); return m ? (TIMES.indexOf(m[2]) - TIMES.indexOf(m[1])) / 2 : 0; };
 const hrs = h => h === 1 ? "1 hour" : h % 1 ? h + " hours" : h + " hours";
 const slotsOf = g => String(g || "").split(/\s*&\s*/).filter(Boolean);
+const todayName = () => DAYS[(new Date().getDay() + 1) % 7];
+const meetsToday = g => slotsOf(g.grp).some(x => x.startsWith(todayName() + " "));
+const todayN = () => groupList().filter(g => g.grp && meetsToday(g)).length;
+/* Attendance: pick a group (today's groups first), then everyone shows as present */
+function drawAttGroups() {
+  const gl = groupList().filter(g => g.grp).map(g => Object.assign({}, g, {today: meetsToday(g)}));
+  gl.sort((a, b) => b.today - a.today);
+  app.innerHTML = `<div class="menu">${gl.map((g, i) => `<button class="mbtn" data-ai="${i}" ${g.today ? 'style="background:#e9fbf0;border:2px solid #25d366"' : ""}><span class="mi">${g.today ? "✅" : "🕒"}</span><span><b>${esc(g.cls)}${g.today ? ' <span style="color:var(--ok);font-size:14px">· TODAY</span>' : ""}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}</small></span><span class="go2">›</span></button>`).join("")
+    || `<p class="empty">No groups yet. Make one first: Home › Groups › + New group.</p>`}</div>`;
+  app.querySelectorAll("[data-ai]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.ai]; go("att", {cls: g.cls, grp: g.grp}); });
+}
 function drawGroups() {
   const gl = groupList();
   app.innerHTML = `<button class="act" id="ng" style="width:100%;margin-bottom:12px">${newGroup ? "Close" : "+ New group"}</button>
@@ -416,7 +428,7 @@ function drawAtt(top) {
   }
   const st = x => att.m[norm(x.name)] || (att.m[norm(x.name)] = {present: true, note: ""});
   const absN = roster.filter(x => !st(x).present).length;
-  app.innerHTML = top + filters(true) + `
+  app.innerHTML = top + (grp ? "" : filters(true)) + `
     <div class="stats">
       <div class="stat"><b>${roster.length - absN}</b><small>present</small></div>
       <div class="stat no"><b>${absN}</b><small>absent</small></div>
@@ -424,12 +436,12 @@ function drawAtt(top) {
     </div>
     ${!grp && !cls ? `<p class="note">Choose the group first, then tap the students who are absent.</p>` : ""}
     <p class="err" id="perr"></p>
-    ${roster.map((x, i) => { const a = st(x); return `<div class="row" style="flex-wrap:wrap"><div class="who"><b>${esc(x.name)}</b><small>${esc([x.cls, x.group].filter(Boolean).join(" · "))}</small></div>
+    ${roster.map((x, i) => { const a = st(x); return `<div class="row" style="flex-wrap:wrap"><div class="who"><b>${esc(x.name)}</b>${grp ? "" : `<small>${esc([x.cls, x.group].filter(Boolean).join(" · "))}</small>`}</div>
       <button class="ed" data-n="${i}">${a.note ? "Note ✓" : "Note"}</button>
       <button class="tog ${a.present ? "" : "abs"}" data-p="${i}">${a.present ? "Present" : "Absent"}</button>
       ${a.open || a.note ? `<input class="noteIn" data-ni="${i}" placeholder="Note for the parent (optional)" value="${esc(a.note)}">` : ""}</div>`; }).join("") || `<p class="empty">No students in this group yet.</p><button class="act" id="goadd" style="width:100%">+ Add students</button>`}
     ${roster.length ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" id="dbl" style="width:auto" ${attDouble ? "checked" : ""}> Double class (counts 2)${attDouble ? " · ticked because today's class is 2 hours or more" : ""}</label>
-    <button class="go" id="save">Save attendance${grp ? " · " + esc(grp) : ""}</button>
+    <button class="go" id="save">Save attendance</button>
     <p class="note">Saving also counts this class for payments. Then you can send each parent a WhatsApp message.</p>` : ""}`;
   bindFilters();
   app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.p]); a.present = !a.present; draw(); });
