@@ -1,7 +1,9 @@
 {
   "name": "Science Quiz - Dr. Amna",
   "short_name": "Science Quiz",
-  "start_url": "./?quiz=1",
+  "start_url": "./",
+  "id": "./",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#2350e6",

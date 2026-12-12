@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Science Quiz - Dr. Amna</title>
+<meta name="description" content="Science quizzes with Dr. Amna">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -60,6 +61,20 @@ button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;t
 .list li{padding:10px 12px;border-radius:12px;border:2px solid var(--line);font-size:15px}
 .list li.w{border-color:#f3b4b5}
 .list small{display:block;color:var(--soft)}
+.cards{display:grid;gap:12px;margin-top:14px}
+@media(min-width:700px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px;min-height:76px;color:var(--ink)}
+.card b{display:block;font-size:19px;line-height:1.2}
+.card small{color:var(--soft);font-size:14px}
+.card .ic{flex:none;width:46px;height:46px;border-radius:14px;background:var(--bg);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px}
+.card.new{border-color:var(--bg);box-shadow:0 0 0 3px #d9e2ff}
+.card.done{opacity:.7}.card.done .ic{background:var(--ok)}
+.tag{margin-left:auto;flex:none;font-size:13px;font-weight:800;padding:4px 10px;border-radius:20px;background:var(--acc);color:#1a1400}
+.card.done .tag{background:#e3f6ea;color:var(--ok)}
+.hi{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.link{background:none;border:0;min-height:44px;color:var(--bg);font-weight:700;font-size:15px;padding:0 4px}
+.install{width:100%;margin-top:16px;background:var(--bg);color:#fff;font-weight:800;font-size:18px}
+.hint{margin-top:14px;font-size:14px;color:var(--soft);text-align:center}
 .load{flex:1;display:grid;place-items:center;color:var(--soft);font-weight:700}
 .spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--bg);border-radius:50%;animation:s 0.8s linear infinite;margin:0 auto 12px}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -71,62 +86,149 @@ button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;t
 <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 6h16v4h-3v16l15 24a6 6 0 0 1-5 9H17a6 6 0 0 1-5-9l15-24V10h-3z" fill="#fff"/><path d="M19 42h26l5 8a3 3 0 0 1-3 4H17a3 3 0 0 1-3-4z" fill="#ffd23f"/><circle cx="28" cy="47" r="2.5" fill="#2350e6"/><circle cx="36" cy="44" r="1.8" fill="#2350e6"/></svg>
 <div><h1 id="title">Science Quiz</h1><p>with Dr. Amna</p></div>
 </header>
-<main id="app"><div class="load"><div><div class="spin"></div>Loading the quiz...</div></div></main>
+<main id="app"><div class="load"><div><div class="spin"></div>Loading...</div></div></main>
 <script>
 {
 /* Google Apps Script web app (questions + results live in the Google Sheet) */
 const API = "https://script.google.com/macros/s/AKfycbwlafrjFb9HK3rjS4k-xZIUMFm_1suStHmXbsnUAozZDnWq2A0QwcoNNAYOpfRFJILT/exec";
-const QUIZ_ID = (new URLSearchParams(location.search).get("quiz") || "1").trim();
+const DEEP = new URLSearchParams(location.search).get("quiz");
 
-let CONFIG = {title: "Science Quiz", seconds: 20, doctorPhone: ""};
+let CONFIG = {id: "1", title: "Science Quiz", seconds: 20, doctorPhone: ""};
 let QUESTIONS = [];
 let st = {};
+let view = "";
 const L = ["A","B","C","D","E"];
 const app = document.getElementById("app");
+const titleEl = document.getElementById("title");
 const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const loading = () => { app.innerHTML = `<div class="load"><div><div class="spin"></div>Loading...</div></div>`; };
+const isApp = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone;
 
-/* full screen like an app: hides the address bar and status bar (Android browsers) */
+/* full screen like an app (Android browsers) */
 function goFull() {
   const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
-  if (!rq || document.fullscreenElement || matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches) return;
+  if (!rq || document.fullscreenElement || isApp()) return;
   try { const p = rq.call(d, {navigationUI: "hide"}); if (p && p.catch) p.catch(() => {}); } catch (e) {}
 }
 document.addEventListener("fullscreenchange", () => setTimeout(() => { if (app.querySelector(".q")) fit(); }, 300));
 
-function start() {
+/* install as an app */
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (view === "home") showInstall(); });
+addEventListener("appinstalled", () => { installEvt = null; const b = document.getElementById("inst"); if (b) b.remove(); });
+function showInstall() {
+  const box = document.getElementById("instbox");
+  if (!box || isApp()) return;
+  if (installEvt) {
+    box.innerHTML = `<button class="install" id="inst">Install the app on your phone</button>`;
+    document.getElementById("inst").onclick = async () => { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; box.innerHTML = ""; };
+  } else {
+    box.innerHTML = `<p class="hint">To install: open the browser menu ⋮ and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>`;
+  }
+}
+
+/* ---------- student name (asked once) ---------- */
+function askName(next) {
+  view = "name";
+  titleEl.textContent = "Science Quiz";
+  const me = store.get("student", {name: "", cls: ""});
   app.innerHTML = `
     <div class="wrap">
-      <h2>Ready?</h2>
-      <p style="color:var(--soft)">${QUESTIONS.length} multiple choice questions</p>
+      <h2>Welcome!</h2>
+      <p style="color:var(--soft)">Write your name once. Dr. Amna will see it with your scores.</p>
       <form id="f">
         <label for="nm">Your full name</label>
-        <input id="nm" autocomplete="name" required placeholder="e.g. Mohamed Ahmed Ali">
+        <input id="nm" autocomplete="name" required placeholder="e.g. Mohamed Ahmed Ali" value="${esc(me.name)}">
         <label for="cl">Class</label>
-        <input id="cl" placeholder="e.g. Primary 4">
-        <button class="go" id="gobtn" disabled>Start the quiz</button>
+        <input id="cl" placeholder="e.g. Primary 4" value="${esc(me.cls)}">
+        <button class="go" id="gobtn" ${me.name.length >= 3 ? "" : "disabled"}>Continue</button>
       </form>
-      <ul class="rules">
-        <li>You have ${CONFIG.seconds} seconds for each question</li>
-        <li>If time runs out, the answer counts as wrong</li>
-        <li>You cannot go back to a previous question</li>
-      </ul>
     </div>`;
   const nm = document.getElementById("nm"), btn = document.getElementById("gobtn");
   nm.addEventListener("input", () => btn.disabled = nm.value.trim().length < 3);
   document.getElementById("f").addEventListener("submit", e => {
     e.preventDefault();
-    goFull();
-    st = {
-      name: nm.value.trim(), cls: document.getElementById("cl").value.trim(),
-      qs: shuffle(QUESTIONS).map(x => ({q: x.q, o: shuffle(x.c.map(t => ({t, ok: t === x.a})))})),
-      i: 0, score: 0, log: []
-    };
-    ask();
+    store.set("student", {name: nm.value.trim(), cls: document.getElementById("cl").value.trim()});
+    next();
   });
 }
 
+/* ---------- home: list of quizzes, newest first ---------- */
+function home() {
+  const me = store.get("student", null);
+  if (!me || !me.name) return askName(home);
+  view = "home";
+  titleEl.textContent = "Science Quiz";
+  if (!app.querySelector(".cards")) loading();
+  fetch(`${API}?api=list`).then(r => r.json()).then(d => {
+    if (view !== "home") return;
+    const done = store.get("done", {});
+    const list = d.quizzes || [];
+    const firstNew = list.find(q => !done[q.id]);
+    app.innerHTML = `
+      <div class="wrap">
+        <div class="hi"><h2>Hi, ${esc(me.name.split(" ")[0])}!</h2><button class="link" id="chg">Change name</button></div>
+        <p style="color:var(--soft)">${firstNew ? "Choose a quiz. The newest one is on top." : "You finished all the quizzes. Well done!"}</p>
+        <div class="cards">${list.map(q => {
+          const r = done[q.id];
+          const cls = r ? "done" : (firstNew && q.id === firstNew.id ? "new" : "");
+          const tag = r ? `${r.score}/${r.total} ✔` : (cls === "new" ? "NEW" : "");
+          return `<button class="card ${cls}" data-id="${esc(q.id)}" ${r ? "disabled" : ""}><span class="ic">${esc(q.id)}</span><span><b>${esc(q.title)}</b><small>${q.count} questions · ${q.seconds} seconds each</small></span>${tag ? `<span class="tag">${tag}</span>` : ""}</button>`;
+        }).join("") || `<p>No quizzes yet. Check again later.</p>`}</div>
+        <div id="instbox"></div>
+      </div>`;
+    document.getElementById("chg").onclick = () => askName(home);
+    app.querySelectorAll(".card:not([disabled])").forEach(c => c.onclick = () => { goFull(); openQuiz(c.dataset.id); });
+    showInstall();
+  }).catch(() => offline(home));
+}
+
+function offline(retry) {
+  app.innerHTML = `<div class="wrap center"><h2>No connection</h2><p>Check your internet.</p><button class="go" id="rl">Try again</button></div>`;
+  document.getElementById("rl").onclick = () => { loading(); retry(); };
+}
+
+/* ---------- one quiz ---------- */
+function openQuiz(id) {
+  const me = store.get("student", null);
+  if (!me || !me.name) return askName(() => openQuiz(id));
+  view = "quiz"; loading();
+  fetch(`${API}?api=quiz&quiz=${encodeURIComponent(id)}`).then(r => r.json()).then(d => {
+    titleEl.textContent = d.title;
+    if (d.closed) { app.innerHTML = `<div class="wrap"><h2>Quiz closed</h2><p>This quiz is not open now.</p><button class="again" id="bk">Back to quizzes</button></div>`; document.getElementById("bk").onclick = home; return; }
+    if (!d.questions || !d.questions.length) { app.innerHTML = `<div class="wrap"><h2>No questions yet</h2><button class="again" id="bk">Back to quizzes</button></div>`; document.getElementById("bk").onclick = home; return; }
+    CONFIG = {id: String(id), title: d.title, seconds: d.seconds || 20, doctorPhone: d.phone || ""};
+    QUESTIONS = d.questions;
+    const r = store.get("done", {})[CONFIG.id];
+    app.innerHTML = `
+      <div class="wrap">
+        <h2>${esc(d.title)}</h2>
+        <p style="color:var(--soft)">${QUESTIONS.length} questions · ${esc(me.name)}</p>
+        ${r ? `<p style="margin-top:10px;font-weight:700;color:var(--ok)">You already did this quiz: ${r.score}/${r.total}</p>` : ""}
+        <ul class="rules">
+          <li>You have ${CONFIG.seconds} seconds for each question</li>
+          <li>If time runs out, the answer counts as wrong</li>
+          <li>You cannot go back to a previous question</li>
+        </ul>
+        <button class="go" id="gobtn">Start the quiz</button>
+        <button class="again" id="bk">Back to quizzes</button>
+      </div>`;
+    document.getElementById("bk").onclick = home;
+    document.getElementById("gobtn").onclick = () => {
+      goFull();
+      st = {name: me.name, cls: me.cls, qs: shuffle(QUESTIONS).map(x => ({q: x.q, o: shuffle(x.c.map(t => ({t, ok: t === x.a})))})), i: 0, score: 0, log: []};
+      ask();
+    };
+  }).catch(() => offline(() => openQuiz(id)));
+}
+
 function ask() {
+  view = "question";
   const n = st.qs.length, cur = st.qs[st.i], R = 27, C = 2 * Math.PI * R;
   app.innerHTML = `
     <div class="top">
@@ -173,11 +275,10 @@ function ask() {
 /* shrink question + options until the whole question fits on one screen */
 function fit() {
   const q = app.querySelector(".q"), opts = [...app.querySelectorAll(".opt")];
-  if (!q) return;
-  q.style.fontSize = ""; opts.forEach(o => o.style.fontSize = "");
+  if (!q || !opts.length) return;
+  q.style.fontSize = ""; opts.forEach(o => { o.style.fontSize = ""; o.style.minHeight = ""; });
   let qs = parseFloat(getComputedStyle(q).fontSize), os = parseFloat(getComputedStyle(opts[0]).fontSize);
-  const H = () => window.innerHeight;
-  for (let i = 0; i < 20 && document.documentElement.scrollHeight > H() + 1; i++) {
+  for (let i = 0; i < 20 && document.documentElement.scrollHeight > window.innerHeight + 1; i++) {
     if (qs > 15) { qs -= 1; q.style.fontSize = qs + "px"; }
     if (os > 14) { os -= 1; opts.forEach(o => { o.style.fontSize = os + "px"; o.style.minHeight = "46px"; }); }
     if (qs <= 15 && os <= 14) break;
@@ -186,7 +287,9 @@ function fit() {
 addEventListener("resize", () => { if (app.querySelector(".q")) fit(); });
 
 function finish() {
+  view = "result";
   const n = st.qs.length, pct = Math.round(st.score / n * 100);
+  const doneMap = store.get("done", {}); doneMap[CONFIG.id] = {score: st.score, total: n}; store.set("done", doneMap);
   const praise = pct >= 90 ? "Excellent! Well done" : pct >= 75 ? "Very good, keep it up" : pct >= 50 ? "Good, revise a little more" : "Study again and try harder";
   const text = `Name: ${st.name}${st.cls ? "\nClass: " + st.cls : ""}\n${CONFIG.title}\nScore: ${st.score} / ${n} (${pct}%)`;
   const wa = "https://wa.me/" + CONFIG.doctorPhone.replace(/\D/g, "") + "?text=" + encodeURIComponent(text);
@@ -197,9 +300,11 @@ function finish() {
       <p style="font-size:20px;font-weight:700">${pct}% · ${praise}</p>
       <p id="saved" style="margin-top:12px;color:var(--soft)">Saving your score...</p>
       ${CONFIG.doctorPhone ? `<a class="wa" href="${wa}">Send my score to Dr. Amna on WhatsApp</a>` : ""}
+      <button class="go" id="bk">Back to quizzes</button>
     </div>
     <ul class="list">${st.log.map(l => `<li class="${l.ok ? "" : "w"}">${l.ok ? "✔" : "✘"} ${esc(l.q)}<small>${l.ok ? "" : "Your answer: " + esc(l.chosen ?? "no answer") + " · "}Correct: ${esc(l.right)}</small></li>`).join("")}</ul>`;
-  const res = {quiz: QUIZ_ID, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
+  document.getElementById("bk").onclick = home;
+  const res = {quiz: CONFIG.id, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
   const el = document.getElementById("saved");
   const send = () => {
     el.textContent = "Saving your score..."; el.style.color = "var(--soft)";
@@ -214,24 +319,11 @@ function finish() {
   send();
 }
 
-function load() {
-  fetch(`${API}?api=quiz&quiz=${encodeURIComponent(QUIZ_ID)}`)
-    .then(r => r.json())
-    .then(d => {
-      document.getElementById("title").textContent = d.title;
-      document.title = d.title;
-      if (d.closed) { app.innerHTML = `<div class="wrap"><h2>Quiz closed</h2><p>This quiz is not open now. Ask Dr. Amna.</p></div>`; return; }
-      if (!d.questions || !d.questions.length) { app.innerHTML = `<div class="wrap"><h2>No questions yet</h2><p>Quiz ${esc(QUIZ_ID)} has no questions.</p></div>`; return; }
-      CONFIG = {title: d.title, seconds: d.seconds || 20, doctorPhone: d.phone || ""};
-      QUESTIONS = d.questions;
-      start();
-    })
-    .catch(() => {
-      app.innerHTML = `<div class="wrap center"><h2>No connection</h2><p>Check your internet.</p><button class="go" id="rl">Try again</button></div>`;
-      document.getElementById("rl").onclick = () => { app.innerHTML = `<div class="load"><div><div class="spin"></div>Loading the quiz...</div></div>`; load(); };
-    });
-}
-load();
+/* refresh the list whenever the app comes back to the screen */
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && view === "home") home(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+if (DEEP) openQuiz(DEEP.trim()); else home();
 }
 </script>
 </body>
