@@ -1,1 +1,436 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>Dr. Amna - Teacher</title><meta http-equiv="refresh" content="0;url=../teacher.html"><script>location.replace("../teacher.html")</script></head><body></body></html>
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14327f">
+<title>Dr. Amna - Teacher</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="../teacher-192.png">
+<link rel="apple-touch-icon" href="../teacher-192.png">
+<style>
+:root{--bg:#14327f;--acc:#ffd23f;--ink:#0f1b3d;--soft:#5a6688;--line:#dfe5f5;--ok:#17a34a;--bad:#e5383b;--blue:#2350e6}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;color:#fff;padding:12px 16px;max-width:1100px;width:100%;margin:0 auto}
+header h1{font-size:20px;font-weight:800;flex:1}
+header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:12px;min-height:40px;padding:0 14px;font:inherit;font-weight:700}
+main{flex:1;background:#fff;border-radius:20px 20px 0 0;padding:16px;max-width:1100px;width:100%;margin:0 auto}
+@media(min-width:700px){main{border-radius:20px;margin-bottom:16px;padding:24px}}
+h2{font-size:26px;font-weight:800;margin-bottom:6px}
+h3{font-size:18px;font-weight:800;margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+input,select{font:inherit;font-size:17px;padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);width:100%}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.go{width:100%;margin-top:14px;background:var(--acc);border:0;border-radius:14px;min-height:52px;font-size:18px;font-weight:800}
+.err{color:var(--bad);font-weight:700;margin-top:10px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.tab{flex:none;border:2px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font-weight:700;color:var(--ink)}
+.tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{border-radius:16px;background:#f3f6ff;padding:12px;text-align:center}
+.stat b{display:block;font-size:30px;line-height:1.1;font-weight:800;color:var(--blue)}
+.stat.no b{color:var(--bad)}
+.stat small{color:var(--soft);font-weight:700}
+.tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .who{flex:1}
+.row .who b{display:block}
+.row .who small{color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:center}
+.chip{padding:3px 10px;border-radius:20px;background:var(--line);font-weight:800;font-size:14px}
+.chip.last{background:var(--blue);color:#fff}
+.chip.low{background:#fde6e6;color:var(--bad)}
+.arr{color:var(--soft);font-size:12px}
+.pill{font-size:13px;padding:2px 10px;border-radius:20px;background:#f3f6ff;color:var(--soft);font-weight:700}
+.miss .who b{color:var(--bad)}
+.empty{color:var(--soft);padding:10px 0}
+.note{color:var(--soft);font-size:14px;margin-top:16px}
+.modes{margin-bottom:12px}
+.act{border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;min-height:48px;padding:0 10px}
+.paybtn{flex:none;border:0;border-radius:12px;background:var(--ok);color:#fff;font-weight:800;min-height:44px;padding:0 14px}
+.sure{background:var(--acc)!important;color:#1a1400!important}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;background:#f3f6ff;border-radius:16px;padding:12px}
+.form .full{grid-column:1/-1}
+.form label{font-size:13px;font-weight:800;color:var(--soft);display:block;margin-bottom:2px}
+.wa{flex:none;border:0;border-radius:12px;background:#25d366;color:#fff;font-weight:800;min-height:40px;padding:0 10px;font-size:14px}
+.wa.done{background:#cfeedd;color:#126b3a}
+.ed{flex:none;border:2px solid var(--line);background:#fff;border-radius:12px;min-height:40px;padding:0 10px;font-weight:800;color:var(--ink)}
+.send{background:#e9fbf0;border-radius:16px;padding:12px;margin-top:14px}
+.send textarea{width:100%;font:inherit;font-size:15px;padding:10px;border:2px solid var(--line);border-radius:12px;min-height:110px}
+.big{width:100%;margin-top:10px;border:0;border-radius:14px;background:#25d366;color:#fff;font-weight:800;min-height:56px;font-size:18px}
+.link{background:none;border:0;color:var(--blue);font-weight:700;padding:8px 0;text-decoration:underline}
+.tog{flex:none;border:0;border-radius:12px;min-height:44px;padding:0 12px;font-weight:800;background:#d9f5e3;color:#126b3a}
+.tog.abs{background:#fde6e6;color:var(--bad)}
+.noteIn{width:100%;margin-top:6px;font-size:15px;padding:8px}
+.load{display:grid;place-items:center;padding:60px 0;color:var(--soft);font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>Dr. Amna</h1><button id="inst" hidden style="background:#ffd23f;color:#1a1400">Install app</button><button id="rf" hidden>Refresh</button></header>
+<p id="insthint" hidden style="color:#fff;max-width:1100px;margin:0 auto;padding:0 16px 10px;font-size:14px">To install: open the browser menu ⋮ and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>
+<main id="app"><div class="load">Loading...</div></main>
+<script>
+{
+const API = "https://script.google.com/macros/s/AKfycbwlafrjFb9HK3rjS4k-xZIUMFm_1suStHmXbsnUAozZDnWq2A0QwcoNNAYOpfRFJILT/exec";
+const app = document.getElementById("app"), rf = document.getElementById("rf");
+const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const norm = s => String(s).trim().toLowerCase().replace(/\s+/g, " ");
+const get = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const put = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+let D = null, sel = "", search = "", cls = "", grp = "", mode = "att", att = null, attSent = null, attOnly = "all", attDouble = false, busy = false, editing = null, showForm = false, target = "parent", sentSet = new Set(), qi = 0;
+const APP_LINK = "https://ahmedbayoumy2023-boop.github.io/science-quiz/";
+const CLASSES = ["Primary 4", "Primary 5", "Primary 6", "Prep 1", "Prep 2", "Prep 3"];
+const DEF_MSG = "Hello {name} 👋\nThis is Dr. Amna's Science Quiz app. Open the link, then tap \"Install\" so it stays on the phone:\n" + APP_LINK + "\n\nأهلاً، ده برنامج كويزات الساينس بتاع د. آمنة. افتح الرابط ودوس Install عشان يفضل على الموبايل.";
+/* Egyptian numbers: 01xxxxxxxxx -> 201xxxxxxxxx */
+const intl = n => { let d = String(n || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (/^01\d{9}$/.test(d)) d = "2" + d; else if (/^1\d{9}$/.test(d)) d = "20" + d; return d.length >= 10 ? d : ""; };
+const waUrl = (num, name) => `https://wa.me/${num}?text=${encodeURIComponent((get("tmsg") || DEF_MSG).replace(/\{name\}/g, name.split(" ")[0]))}`;
+const grpOf = x => x.group || "";
+/* a student can be in more than one group: "Sat 4 pm + Tue 6 pm" */
+const grpsOf = x => grpOf(x).split(/\s*[+,،]\s*/).map(g => g.trim()).filter(Boolean);
+const local = n => n && n.startsWith("20") ? "0" + n.slice(2) : n;
+const filt = x => (!cls || x.cls === cls) && (!grp || grpsOf(x).includes(grp));
+function filters() {
+  const all = D.students;
+  const classes = [...new Set(CLASSES.concat(all.map(s => s.cls)).filter(Boolean))];
+  const groups = [...new Set(all.filter(s => !cls || s.cls === cls).flatMap(grpsOf))].sort();
+  return `<div class="tools" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)">
+      <input id="sr" placeholder="Search a name" value="${esc(search)}">
+      <select id="cl"><option value="">All classes</option>${classes.map(c => `<option ${c === cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+      <select id="gp"><option value="">All groups</option>${groups.map(c => `<option ${c === grp ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+    </div>`;
+}
+function bindFilters() {
+  const sr = document.getElementById("sr");
+  sr.oninput = () => { search = sr.value; const pos = sr.selectionStart; draw(); const n = document.getElementById("sr"); n.focus(); n.setSelectionRange(pos, pos); };
+  document.getElementById("cl").onchange = e => { cls = e.target.value; grp = ""; qi = 0; draw(); };
+  document.getElementById("gp").onchange = e => { grp = e.target.value; qi = 0; draw(); };
+}
+
+function pinScreen(msg) {
+  rf.hidden = true;
+  app.innerHTML = `
+    <form id="f" style="max-width:420px;margin:30px auto">
+      <h2>Dr. Amna</h2>
+      <p style="color:var(--soft)">Enter your PIN to see the results.</p>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" style="margin-top:14px">
+      <button class="go">Open</button>
+      ${msg ? `<p class="err">${msg}</p>` : ""}
+    </form>`;
+  document.getElementById("f").onsubmit = e => { e.preventDefault(); put("tpin", document.getElementById("pin").value.trim()); load(); };
+}
+
+/* last data is kept on the phone: the page shows it at once, then refreshes from the Sheet */
+function load(force) {
+  const pin = get("tpin");
+  if (!pin) return pinScreen("");
+  let cached = null; try { cached = JSON.parse(get("tcache") || "null"); } catch (e) {}
+  if (!D && cached) { D = cached; ready(); }
+  if (!D) app.innerHTML = `<div class="load">Loading...</div>`;
+  flush();
+  fetch(API, {method: "POST", body: JSON.stringify({action: "results", pin})}).then(r => r.json()).then(d => {
+    if (!d.ok) {
+      put("tpin", ""); put("tcache", ""); D = null;
+      return pinScreen(d.error === "nopin" ? "No PIN yet. Type a PIN in the Google Sheet: Settings tab, cell H8." : "Wrong PIN. Try again.");
+    }
+    const changed = JSON.stringify(d) !== JSON.stringify(D);
+    D = d; put("tcache", JSON.stringify(d));
+    const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (force || (changed && !typing && !showForm)) ready();
+  }).catch(() => {
+    if (D) return;
+    app.innerHTML = `<div class="load">No connection. <button class="go" id="rt" style="max-width:240px">Try again</button></div>`; document.getElementById("rt").onclick = load;
+  });
+}
+function ready() {
+  const ids = quizIds();
+  if (!sel || !ids.includes(sel)) sel = ids[0] || "";
+  rf.hidden = false;
+  draw();
+}
+/* saves made without internet wait on the phone and are sent later */
+const outbox = () => { try { return JSON.parse(get("toutbox") || "[]"); } catch (e) { return []; } };
+let flushing = false;
+function flush() {
+  const box = outbox();
+  if (!box.length || flushing) return;
+  flushing = true;
+  fetch(API, {method: "POST", body: JSON.stringify(box[0])}).then(r => r.json()).then(() => {
+    put("toutbox", JSON.stringify(outbox().slice(1))); flushing = false;
+    outbox().length ? flush() : load();
+  }).catch(() => { flushing = false; });
+}
+window.addEventListener("online", flush);
+
+function quizIds() {
+  const s = new Set(Object.keys(D.titles));
+  D.rows.forEach(r => s.add(r.quiz));
+  s.delete("TEST");
+  return [...s].sort((a, b) => (Number(b) || 0) - (Number(a) || 0));
+}
+
+function draw() {
+  const top = `<div class="tabs modes">${[["att", "Attendance"], ["students", "Students"], ["quiz", "Quiz results"], ["pay", "Payments"]].map(([m, t]) => `<button class="tab ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("")}</div>`;
+  mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
+  app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; search = ""; draw(); });
+}
+
+function post(body, done) {
+  if (busy) return; busy = true;
+  const full = Object.assign({pin: get("tpin")}, body);
+  fetch(API, {method: "POST", body: JSON.stringify(full)}).then(r => r.json(), () => {
+      /* no internet: keep it and send later */
+      put("toutbox", JSON.stringify(outbox().concat([full])));
+      busy = false; done(); draw();
+      const e = document.getElementById("perr"); if (e) { e.style.color = "var(--soft)"; e.textContent = "No internet: saved on this phone. It will be sent to the Sheet when you are online."; }
+      return null;
+    })
+    .then(d => { if (d === null) return; busy = false; if (!d.ok) throw 0; done(); load(true); })
+    .catch(() => { busy = false; const e = document.getElementById("perr"); if (e) e.textContent = "Could not save. Try again."; });
+}
+function drawPay(top) {
+  const roster = D.students.length ? D.students : [...new Map(D.payments.map(p => [norm(p.name), {name: p.name, cls: p.cls}])).values()];
+  const classes = [...new Set(roster.map(s => s.cls).filter(Boolean))].sort();
+  const amount = get("tamount");
+  const fmtD = t => t ? new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short"}) : "";
+  const info = st => {
+    const pays = D.payments.filter(p => norm(p.name) === norm(st.name));
+    const lastPay = pays.length ? pays[pays.length - 1].t : 0;
+    const gs = grpsOf(st);
+    const n = D.sessions.filter(x => x.t > lastPay && (x.name ? norm(x.name) === norm(st.name) : (!x.cls || !st.cls || x.cls === st.cls) && (!gs.length || !x.group || gs.includes(x.group)))).reduce((a, x) => a + (x.n || 1), 0);
+    return {lastPay, n, count: pays.length, due: !pays.length || n >= 8};
+  };
+  let list = roster.filter(filt).filter(x => !search || norm(x.name).includes(norm(search))).map(x => Object.assign({}, x, info(x)));
+  list.sort((a, b) => (b.due - a.due) || (b.n - a.n) || a.name.localeCompare(b.name));
+  const dueN = list.filter(x => x.due).length;
+  const sess = D.sessions.filter(x => !x.name && (!cls || !x.cls || x.cls === cls) && (!grp || !x.group || x.group === grp)).reduce((a, x) => a + (x.n || 1), 0);
+  app.innerHTML = top + `
+    <div class="stats">
+      <div class="stat no"><b>${dueN}</b><small>must pay</small></div>
+      <div class="stat"><b>${list.length - dueN}</b><small>paid</small></div>
+      <div class="stat"><b>${sess}</b><small>sessions</small></div>
+    </div>
+    ${filters()}
+    <div class="tools">
+      <input id="amt" inputmode="numeric" placeholder="Amount for 8 sessions (EGP)" value="${esc(amount)}">
+      <div style="display:flex;gap:6px"><button class="act" id="sess" style="flex:1">+ Session${grp ? " · " + esc(grp) : cls ? " · " + esc(cls) : ""}</button><button class="act" id="sess2" style="flex:none;background:#14327f">+ Double</button></div>
+    </div>
+    <p class="err" id="perr"></p>
+    ${roster.length ? list.map((x, i) => `<div class="row ${x.due ? "miss" : ""}"><div class="who"><b>${esc(x.name)}</b><small>${esc([x.cls, x.group].filter(Boolean).join(" · "))}${x.cls || x.group ? " · " : ""}${x.count ? "Paid " + fmtD(x.lastPay) + " · " + x.n + " of 8 sessions" : "Not paid yet"}</small></div><button class="ed" data-x="${i}" title="Extra session for this student only">+1</button>${x.due ? `<button class="paybtn" data-i="${i}">Mark paid</button>` : `<span class="chip last">${Math.max(0, 8 - x.n)} left</span>`}</div>`).join("") : `<p class="empty">Add your students first (Students tab above).</p>`}
+    <p class="note">Choose the group, then press "+ Session" after each class ("+ Double" counts 2). "+1" next to a student adds an extra session for that student only (for example a student who came to another group). A student in two groups: write both, like "Sat 4 pm + Tue 6 pm". After 8 sessions the student shows in red as "must pay". Press "Mark paid" when they pay. Everything is saved in the Google Sheet (Payments and Sessions tabs).</p>`;
+  bindFilters();
+  document.getElementById("amt").onchange = e => put("tamount", e.target.value.trim());
+  [["sess", 1], ["sess2", 2]].forEach(([id, n]) => {
+    const sb = document.getElementById(id);
+    sb.onclick = () => {
+      if (sb.dataset.sure) { sb.textContent = "Saving..."; post({action: "session", cls, group: grp, n}, () => {}); return; }
+      sb.dataset.sure = 1; sb.textContent = n === 2 ? "Confirm 2?" : "Tap again to confirm"; sb.classList.add("sure");
+    };
+  });
+  app.querySelectorAll("[data-x]").forEach(b => b.onclick = () => {
+    const x = list[+b.dataset.x];
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Sure?"; b.classList.add("sure"); return; }
+    b.textContent = "..."; post({action: "session", cls: x.cls, group: "", name: x.name, n: 1}, () => {});
+  });
+  app.querySelectorAll(".paybtn").forEach(b => b.onclick = () => {
+    const x = list[+b.dataset.i];
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Confirm?"; b.classList.add("sure"); return; }
+    b.textContent = "Saving..."; post({action: "pay", name: x.name, cls: x.cls, amount: get("tamount")}, () => {});
+  });
+}
+
+function drawQuiz(top) {
+  const ids = quizIds();
+  const classes = [...new Set(D.students.map(s => s.cls).concat(D.rows.map(r => r.cls)).filter(Boolean))].sort();
+  const rows = D.rows.filter(r => r.quiz === sel).sort((a, b) => (a.t > b.t ? 1 : -1));
+  // group attempts by student
+  const by = new Map();
+  rows.forEach(r => { const k = norm(r.name); if (!by.has(k)) by.set(k, {name: r.name, cls: r.cls, list: []}); const g = by.get(k); g.list.push(r); if (r.cls) g.cls = r.cls; });
+  let solved = [...by.values()];
+  let missing = D.students.filter(s => !by.has(norm(s.name)));
+  const grpByName = new Map(D.students.map(s => [norm(s.name), s.group || ""]));
+  const okCls = x => (!cls || x.cls === cls) && (!grp || (x.group !== undefined ? x.group : grpByName.get(norm(x.name)) || "") === grp), okQ = x => !search || norm(x.name).includes(norm(search));
+  solved = solved.filter(okCls).filter(okQ).sort((a, b) => best(b) - best(a));
+  missing = missing.filter(okCls).filter(okQ);
+  const total = D.students.filter(okCls).length;
+  const solvedAll = [...by.values()].filter(okCls);
+  const avg = solvedAll.length ? Math.round(solvedAll.reduce((n, g) => n + last(g).score / last(g).total, 0) / solvedAll.length * 100) : 0;
+  const fmt = t => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}); };
+
+  app.innerHTML = top + `
+    <div class="tabs">${ids.map(id => `<button class="tab ${id === sel ? "on" : ""}" data-id="${esc(id)}">${esc(D.titles[id] || "Quiz " + id)}</button>`).join("") || `<span class="empty">No quizzes yet.</span>`}</div>
+    <div class="stats">
+      <div class="stat"><b>${solvedAll.length}</b><small>solved</small></div>
+      <div class="stat no"><b>${total ? Math.max(0, D.students.filter(okCls).filter(s => !by.has(norm(s.name))).length) : "–"}</b><small>not yet</small></div>
+      <div class="stat"><b>${solvedAll.length ? avg + "%" : "–"}</b><small>average</small></div>
+    </div>
+    ${filters()}
+    <h3>Solved <span class="pill">${solved.length}</span></h3>
+    ${solved.map(g => `<div class="row"><div class="who"><b>${esc(g.name)}</b><small>${esc(g.cls || "")}${g.cls ? " · " : ""}${fmt(last(g).t)}${g.list.length > 1 ? " · " + g.list.length + " tries" : ""}</small></div><div class="chips">${g.list.map((r, i) => `<span class="chip${i === g.list.length - 1 ? " last" : ""}${r.score / r.total < .5 ? " low" : ""}">${r.score}/${r.total}</span>`).join('<span class="arr">→</span>')}</div></div>`).join("") || `<p class="empty">Nobody yet.</p>`}
+    <h3>Not solved yet <span class="pill">${missing.length}</span></h3>
+    ${D.students.length ? (missing.map(s => `<div class="row miss"><div class="who"><b>${esc(s.name)}</b><small>${esc(s.cls || "")}</small></div></div>`).join("") || `<p class="empty">Everyone solved it 🎉</p>`) : `<p class="empty">Add your students (Students tab above) to see who has not solved yet.</p>`}
+    <p class="note">Last score is in blue. Red means less than half.</p>`;
+  app.querySelectorAll(".tab[data-id]").forEach(b => b.onclick = () => { sel = b.dataset.id; draw(); });
+  bindFilters();
+}
+
+/* ---------- Attendance: mark present / absent + note, save as a session, then message each parent ---------- */
+const attMsg = x => {
+  const d = new Date().toLocaleDateString("ar-EG", {weekday: "long", day: "numeric", month: "long"});
+  return `السلام عليكم 🌷\nحصة الساينس مع د. آمنة - ${d}\nالطالب/ة: ${x.name}\nالحضور: ${x.present ? "حاضر ✅" : "غائب ❌"}${x.note ? "\nملاحظة: " + x.note : ""}`;
+};
+function drawAtt(top) {
+  const roster = D.students.filter(filt).sort((a, b) => a.name.localeCompare(b.name));
+  if (attSent) return drawAttSend(top);
+  const key = cls + "|" + grp;
+  if (!att || att.key !== key) att = {key, m: {}};
+  const st = x => att.m[norm(x.name)] || (att.m[norm(x.name)] = {present: true, note: ""});
+  const absN = roster.filter(x => !st(x).present).length;
+  app.innerHTML = top + filters() + `
+    <div class="stats">
+      <div class="stat"><b>${roster.length - absN}</b><small>present</small></div>
+      <div class="stat no"><b>${absN}</b><small>absent</small></div>
+      <div class="stat"><b>${roster.length}</b><small>students</small></div>
+    </div>
+    ${!grp && !cls ? `<p class="note">Choose the class and the group first, then mark who is absent.</p>` : ""}
+    <p class="err" id="perr"></p>
+    ${roster.map((x, i) => { const a = st(x); return `<div class="row" style="flex-wrap:wrap"><div class="who"><b>${esc(x.name)}</b><small>${esc([x.cls, x.group].filter(Boolean).join(" · "))}</small></div>
+      <button class="ed" data-n="${i}">${a.note ? "Note ✓" : "Note"}</button>
+      <button class="tog ${a.present ? "" : "abs"}" data-p="${i}">${a.present ? "Present" : "Absent"}</button>
+      ${a.open || a.note ? `<input class="noteIn" data-ni="${i}" placeholder="Note for the parent (optional)" value="${esc(a.note)}">` : ""}</div>`; }).join("") || `<p class="empty">No students in this group yet.</p><button class="act" id="goadd" style="width:100%">+ Add students</button>`}
+    ${roster.length ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" id="dbl" style="width:auto" ${attDouble ? "checked" : ""}> Double session (counts 2)</label>
+    <button class="go" id="save">Save attendance${grp ? " · " + esc(grp) : ""}</button>
+    <p class="note">Saving also counts this session for payments, so you don't need "+ Session". Then you can send each parent a WhatsApp message.</p>` : ""}`;
+  bindFilters();
+  app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.p]); a.present = !a.present; draw(); });
+  app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.n]); a.open = true; draw(); const n = app.querySelector(`[data-ni="${b.dataset.n}"]`); n && n.focus(); });
+  app.querySelectorAll("[data-ni]").forEach(n => n.oninput = () => { st(roster[+n.dataset.ni]).note = n.value; });
+  const ga = document.getElementById("goadd"); if (ga) ga.onclick = () => { mode = "students"; showForm = true; editing = null; draw(); };
+  const db = document.getElementById("dbl"); if (db) db.onchange = () => attDouble = db.checked;
+  const sv = document.getElementById("save");
+  if (sv) sv.onclick = () => {
+    if (!sv.dataset.sure) { sv.dataset.sure = 1; sv.textContent = `Save? ${roster.length - absN} present, ${absN} absent`; sv.classList.add("sure"); return; }
+    sv.textContent = "Saving...";
+    const list = roster.map(x => ({name: x.name, cls: x.cls, parent: x.parent, present: st(x).present, note: st(x).note.trim()}));
+    post({action: "attend", cls, group: grp, n: attDouble ? 2 : 1, list}, () => { attSent = {list, i: 0}; att = null; attDouble = false; });
+  };
+}
+function drawAttSend(top) {
+  const all = attSent.list.filter(x => intl(x.parent));
+  const q = all.filter(x => attOnly === "all" || !x.present || x.note);
+  if (attSent.i > q.length) attSent.i = q.length;
+  const nx = q[attSent.i];
+  app.innerHTML = top + `
+    <h3 style="margin-top:4px">Attendance saved ✓</h3>
+    <p class="err" id="perr"></p>
+    <div class="send">
+      <h3 style="margin-top:0">Message the parents</h3>
+      <div class="tabs">${[["all", "All parents"], ["abs", "Absent or with a note"]].map(([t, l]) => `<button class="tab ${attOnly === t ? "on" : ""}" data-o="${t}">${l}</button>`).join("")}</div>
+      ${q.length ? `<button class="big" id="next" ${nx ? "" : "disabled"}>${nx ? `Send to ${esc(nx.name)}'s parent (${attSent.i + 1} of ${q.length})` : `Done ✓ sent to all ${q.length}`}</button>
+      ${nx ? `<p class="note" style="white-space:pre-line;direction:rtl;text-align:right;background:#fff;border-radius:12px;padding:10px">${esc(attMsg(nx))}</p>` : ""}
+      <p class="note">Each tap opens WhatsApp with the message ready. Press Send there, come back, and tap again.${attSent.list.length - all.length ? ` ${attSent.list.length - all.length} without a parent number.` : ""}</p>` : `<p class="empty">No parent numbers. Add them in the Students tab.</p>`}
+    </div>
+    <button class="go" id="fin" style="background:#eef1f8">Finish</button>`;
+  app.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { attOnly = b.dataset.o; attSent.i = 0; draw(); });
+  const nb = document.getElementById("next");
+  if (nb) nb.onclick = () => { const x = q[attSent.i]; if (!x) return; window.open(`https://wa.me/${intl(x.parent)}?text=${encodeURIComponent(attMsg(x))}`, "_blank"); attSent.i++; draw(); };
+  document.getElementById("fin").onclick = () => { attSent = null; draw(); };
+}
+
+/* group = weekly day + time, e.g. "Sat 4:00 pm" */
+const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"];
+const TIMES = (() => { const t = []; for (let m = 8 * 60; m <= 22 * 60; m += 30) { const h = Math.floor(m / 60), h12 = (h + 11) % 12 + 1; t.push(`${h12}:${m % 60 ? "30" : "00"} ${h < 12 ? "am" : "pm"}`); } return t; })();
+function slotPick(g, k) {
+  const m = String(g || "").match(/^(\w{3})\s+(.+)$/) || [];
+  let day = DAYS.includes(m[1]) ? m[1] : "", time = (m[2] || "").toLowerCase().replace(/^(\d{1,2})\s*(am|pm)$/, "$1:00 $2");
+  const extra = time && !TIMES.includes(time) ? [time] : [];
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
+    <select id="f_day${k}"><option value="">Day</option>${DAYS.map(d => `<option ${d === day ? "selected" : ""}>${d}</option>`).join("")}</select>
+    <select id="f_time${k}"><option value="">Time</option>${extra.concat(TIMES).map(t => `<option ${t === time ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+}
+const slotVal = k => { const d = document.getElementById("f_day" + k).value, t = document.getElementById("f_time" + k).value; return d && t ? d + " " + t : ""; };
+
+/* ---------- Students: add / edit, and send the app on WhatsApp ---------- */
+function drawStudents(top) {
+  const list = D.students.filter(filt).filter(x => !search || norm(x.name).includes(norm(search))).sort((a, b) => a.name.localeCompare(b.name));
+  const numsOf = x => (target === "student" ? [x.phone] : target === "parent" ? [x.parent] : [x.parent, x.phone]).map(intl).filter(Boolean).filter((n, i, a) => a.indexOf(n) === i);
+  const queue = [];
+  list.forEach(x => numsOf(x).forEach(n => queue.push({x, n})));
+  if (qi > queue.length) qi = queue.length;
+  const groups = [...new Set(D.students.flatMap(grpsOf))].sort();
+  const e = editing || {name: "", cls: cls || "", group: grp || "", phone: "", parent: ""};
+  const noPhone = list.filter(x => !numsOf(x).length).length;
+  const nx = queue[qi];
+  app.innerHTML = top + `
+    <button class="act" id="add" style="width:100%">${showForm ? "Close" : "+ Add a student"}</button>
+    ${showForm ? `<form class="form" id="sf">
+      <div class="full"><label>Student name</label><input id="f_name" required value="${esc(e.name)}" placeholder="Full name"></div>
+      <div><label>Grade</label><select id="f_cls">${CLASSES.concat(CLASSES.includes(e.cls) || !e.cls ? [] : [e.cls]).map(c => `<option ${c === e.cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
+      <div class="full"><label>Group (day and time)</label>${slotPick(grpsOf(e)[0], 0)}</div>
+      <div class="full"><label>Second group (only if the student takes double)</label>${slotPick(grpsOf(e)[1], 1)}</div>
+      <div><label>Student phone</label><input id="f_phone" type="tel" inputmode="tel" value="${esc(local(e.phone))}" placeholder="01xxxxxxxxx"></div>
+      <div><label>Parent phone</label><input id="f_parent" type="tel" inputmode="tel" value="${esc(local(e.parent))}" placeholder="01xxxxxxxxx"></div>
+      <button class="go full" style="margin-top:4px">${editing ? "Save changes" : "Save student"}</button>
+      ${editing ? `<button type="button" class="link full" id="del" style="color:var(--bad)">Delete this student</button>` : ""}
+    </form>` : ""}
+    <p class="err" id="perr"></p>
+    ${filters()}
+    <div class="send">
+      <h3 style="margin-top:0">Send the app on WhatsApp</h3>
+      <div class="tabs">${[["parent", "Parents"], ["student", "Students"], ["both", "Both"]].map(([t, l]) => `<button class="tab ${target === t ? "on" : ""}" data-t="${t}">${l}</button>`).join("")}</div>
+      ${queue.length ? `<button class="big" id="next" ${nx ? "" : "disabled"}>${nx ? `Send to ${esc(nx.x.name)} (${qi + 1} of ${queue.length})` : `Done ✓ sent to all ${queue.length}`}</button>
+      <p class="note" style="margin-top:6px">Each tap opens WhatsApp with the message ready. Press Send there, come back, and tap again for the next one.${noPhone ? ` ${noPhone} without a number.` : ""} ${qi ? `<button class="link" id="restart">Start again</button>` : ""}</p>`
+      : `<p class="empty">No phone numbers for these students yet.</p>`}
+      <button class="link" id="msgt">Edit the message</button>
+      <div id="msgbox" hidden><textarea id="msg">${esc(get("tmsg") || DEF_MSG)}</textarea><p class="note" style="margin-top:4px">{name} becomes the student's first name.</p></div>
+    </div>
+    <h3>Students <span class="pill">${list.length}</span></h3>
+    ${list.map((x, i) => `<div class="row"><div class="who"><b>${esc(x.name)}</b><small>${esc([x.cls, x.group, x.parent && "Parent " + local(x.parent), x.phone && "Student " + local(x.phone)].filter(Boolean).join(" · "))}</small></div>
+      ${numsOf(x).length ? `<button class="wa ${numsOf(x).every(n => sentSet.has(n)) ? "done" : ""}" data-w="${i}">${numsOf(x).every(n => sentSet.has(n)) ? "Sent ✓" : "WhatsApp"}</button>` : ""}
+      <button class="ed" data-e="${i}">Edit</button></div>`).join("") || `<p class="empty">No students yet. Tap "+ Add a student".</p>`}
+    <p class="note">Students who open the app by themselves are added here too. You can also edit the list in the Google Sheet (Students tab).</p>`;
+  bindFilters();
+  const open = (n, name) => { sentSet.add(n); window.open(waUrl(n, name), "_blank"); };
+  document.getElementById("add").onclick = () => { showForm = !showForm; editing = null; draw(); };
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { target = b.dataset.t; qi = 0; draw(); });
+  const nb = document.getElementById("next");
+  if (nb) nb.onclick = () => { const q = queue[qi]; if (!q) return; open(q.n, q.x.name); qi++; draw(); };
+  const rs = document.getElementById("restart"); if (rs) rs.onclick = () => { qi = 0; draw(); };
+  document.getElementById("msgt").onclick = () => { const m = document.getElementById("msgbox"); m.hidden = !m.hidden; };
+  document.getElementById("msg").onchange = ev => put("tmsg", ev.target.value.trim() === DEF_MSG ? "" : ev.target.value.trim());
+  app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const x = list[+b.dataset.w]; numsOf(x).forEach(n => open(n, x.name)); draw(); });
+  app.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { editing = list[+b.dataset.e]; showForm = true; draw(); window.scrollTo(0, 0); });
+  const f = document.getElementById("sf");
+  if (f) f.onsubmit = ev => {
+    ev.preventDefault();
+    const v = id => document.getElementById(id).value.trim();
+    if (v("f_name").length < 3) return;
+    const ph = v("f_phone"), pa = v("f_parent");
+    if ((ph && !intl(ph)) || (pa && !intl(pa))) { document.getElementById("perr").textContent = "Check the phone number (e.g. 01012345678)."; return; }
+    f.querySelector(".go").textContent = "Saving...";
+    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: [0, 1].map(slotVal).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : ""}, () => { editing = null; });
+  };
+  const del = document.getElementById("del");
+  if (del) del.onclick = () => {
+    if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = "Tap again to delete"; return; }
+    post({action: "delstudent", row: editing.row, oldName: editing.name}, () => { editing = null; showForm = false; });
+  };
+}
+const last = g => g.list[g.list.length - 1];
+const best = g => Math.max(...g.list.map(r => r.score / r.total));
+
+rf.onclick = () => load(true);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && D) load(); });
+load();
+/* install button: Chrome gives the install prompt; otherwise show where it is in the menu */
+const standalone = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone;
+const ib = document.getElementById("inst"), ih = document.getElementById("insthint");
+let ie = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); ie = e; ih.hidden = true; ib.hidden = false; });
+addEventListener("appinstalled", () => { ib.hidden = true; ih.hidden = true; });
+ib.onclick = async () => { if (!ie) return; ie.prompt(); try { await ie.userChoice; } catch (e) {} ie = null; ib.hidden = true; };
+if (!standalone) setTimeout(() => { if (!ie) ih.hidden = false; }, 2500);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
