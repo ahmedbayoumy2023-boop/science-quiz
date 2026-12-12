@@ -295,7 +295,7 @@ function drawQuizList() {
     return `<button class="mbtn" data-qi="${esc(id)}"><span class="mi">📝</span><span><b>${esc(D.titles[id] || "Quiz " + id)}</b><small>${n} solved${D.students.length ? ` · ${Math.max(0, D.students.length - n)} not yet` : ""}</small></span><span class="go2">›</span></button>`; }).join("") || `<p class="empty">No quizzes yet.</p>`}</div>`;
   app.querySelectorAll("[data-qi]").forEach(b => b.onclick = () => { sel = b.dataset.qi; go("quizr", {cls: "", grp: ""}); });
 }
-let newGroup = false, nDays = 1;
+let newGroup = false, nDays = 2;
 /* length of a class, e.g. "Sat 4:00 pm - 6:00 pm" -> 2 hours */
 const slotHours = sl => { const m = sl.match(/(\d{1,2}:\d{2} [ap]m) - (\d{1,2}:\d{2} [ap]m)/); return m ? (TIMES.indexOf(m[2]) - TIMES.indexOf(m[1])) / 2 : 0; };
 const hrs = h => h === 1 ? "1 hour" : h % 1 ? h + " hours" : h + " hours";
@@ -392,14 +392,15 @@ function drawGroups() {
         <div><label>Day ${k + 1}</label><select id="g_day${k}"><option value="">Day</option>${DAYS.map(d => `<option>${d}</option>`).join("")}</select></div>
         <div><label>From</label><select id="g_from${k}"><option value="">From</option>${TIMES.map(t => `<option>${t}</option>`).join("")}</select></div>
         <div><label>To</label><select id="g_to${k}"><option value="">To</option>${TIMES.map(t => `<option>${t}</option>`).join("")}</select></div></div>`).join("")}
-      ${nDays < 3 ? `<button type="button" class="link full" id="addday">+ Add another day</button>` : ""}
+      <p class="note full" style="margin:0">One group meets on up to 3 days a week. Leave a day empty if not needed.</p>
+      ${nDays < 3 ? `<button type="button" class="link full" id="addday">+ Add a third day</button>` : ""}
       <button class="go full" style="margin-top:4px">Save group</button>
     </form><p class="err" id="perr"></p>` : ""}
     <div class="menu">${gl.map((g, i) => { const st = D.students.filter(x => x.cls === g.cls && (g.grp ? grpsOf(x).includes(g.grp) : !grpsOf(x).length)); const due = st.filter(x => payInfo(x).due).length;
       return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${esc(g.cls)}</b>${slotsOf(g.grp).map(sl => `<small style="display:block;color:var(--ink)">${esc(sl)} · ${hrs(slotHours(sl))}${classCount(sl) > 1 ? ` <span style="color:var(--blue)">(counts ${classCount(sl)})</span>` : ""}</small>`).join("")}<small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
     || `<p class="empty">No groups yet. Tap "+ New group" to make the first one.</p>`}</div>`;
   app.querySelectorAll("[data-gi]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.gi]; go("group", {cls: g.cls, grp: g.grp}); });
-  document.getElementById("ng").onclick = () => { newGroup = !newGroup; nDays = 1; draw(); };
+  document.getElementById("ng").onclick = () => { newGroup = !newGroup; nDays = 2; draw(); };
   const ad = document.getElementById("addday");
   if (ad) ad.onclick = () => {
     const keep = {}; app.querySelectorAll("#gf select").forEach(x => keep[x.id] = x.value);
@@ -422,7 +423,7 @@ function drawGroups() {
     const name = slots.join(" & ");
     if (gl.some(g => g.cls === v("g_cls") && g.grp === name)) { pe.textContent = "This group already exists."; return; }
     gf.querySelector(".go").textContent = "Saving...";
-    post({action: "group", cls: v("g_cls"), slots}, () => { newGroup = false; nDays = 1; });
+    post({action: "group", cls: v("g_cls"), slots}, () => { newGroup = false; nDays = 2; });
   };
 }
 const grow = () => { const g = (D.groups || []).find(g => g.cls === cls && g.grp === grp); return g ? g.row : 0; };
@@ -647,7 +648,7 @@ function drawStudents(top) {
       <div class="full"><label>Student name</label><input id="f_name" required value="${esc(e.name)}" placeholder="Full name"></div>
       <div><label>Grade</label><select id="f_cls">${CLASSES.concat(CLASSES.includes(e.cls) || !e.cls ? [] : [e.cls]).map(c => `<option ${c === e.cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
       <div class="full"><label>Group</label><select id="f_g0">${grpOpts(e.cls || CLASSES[0], grpsOf(e)[0], "Choose a group")}</select></div>
-      <div class="full"><label>Second group (only if the student takes double)</label><select id="f_g1">${grpOpts(e.cls || CLASSES[0], grpsOf(e)[1], "None")}</select></div>
+      ${grpsOf(e)[1] ? `<div class="full"><label>Extra group</label><select id="f_g1">${grpOpts(e.cls || CLASSES[0], grpsOf(e)[1], "None")}</select></div>` : ""}
       <p class="note full" id="nog" style="margin:0" ${groupList().some(g => g.cls === (e.cls || CLASSES[0]) && g.grp) ? "hidden" : ""}>No groups for this grade yet. Make one first: Home › Groups › + New group.</p>
       <div><label>Student phone</label><input id="f_phone" type="tel" inputmode="tel" value="${esc(local(e.phone))}" placeholder="01xxxxxxxxx"></div>
       <div><label>Parent phone</label><input id="f_parent" type="tel" inputmode="tel" value="${esc(local(e.parent))}" placeholder="01xxxxxxxxx"></div>
@@ -688,7 +689,7 @@ function drawStudents(top) {
   const fc = document.getElementById("f_cls");
   if (fc) fc.onchange = () => {
     document.getElementById("f_g0").innerHTML = grpOpts(fc.value, "", "Choose a group");
-    document.getElementById("f_g1").innerHTML = grpOpts(fc.value, "", "None");
+    const g1 = document.getElementById("f_g1"); if (g1) g1.innerHTML = grpOpts(fc.value, "", "None");
     document.getElementById("nog").hidden = groupList().some(g => g.cls === fc.value && g.grp);
   };
   const f = document.getElementById("sf");
@@ -699,7 +700,7 @@ function drawStudents(top) {
     const ph = v("f_phone"), pa = v("f_parent");
     if ((ph && !intl(ph)) || (pa && !intl(pa))) { document.getElementById("perr").textContent = "Check the phone number (e.g. 01012345678)."; return; }
     f.querySelector(".go").textContent = "Saving...";
-    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: ["f_g0", "f_g1"].map(v).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : "", fee: v("f_fee")}, () => { const wasEdit = editing; lastSaved = v("f_name"); lastPick = {cls: v("f_cls"), g: v("f_g0")}; editing = null; if (wasEdit) history.back(); });
+    post({action: "student", row: editing ? editing.row : 0, oldName: editing ? editing.name : "", name: v("f_name"), cls: v("f_cls"), group: ["f_g0", "f_g1"].filter(id => document.getElementById(id)).map(v).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).join(" + "), phone: ph ? intl(ph) : "", parent: pa ? intl(pa) : "", fee: v("f_fee")}, () => { const wasEdit = editing; lastSaved = v("f_name"); lastPick = {cls: v("f_cls"), g: v("f_g0")}; editing = null; if (wasEdit) history.back(); });
   };
   const del = document.getElementById("del");
   if (del) del.onclick = () => {
