@@ -62,11 +62,21 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .tog{flex:none;border:0;border-radius:12px;min-height:44px;padding:0 12px;font-weight:800;background:#d9f5e3;color:#126b3a}
 .tog.abs{background:#fde6e6;color:var(--bad)}
 .noteIn{width:100%;margin-top:6px;font-size:15px;padding:8px}
+.menu{display:grid;gap:12px;margin-top:4px}
+.mbtn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-radius:18px;background:#f3f6ff;padding:18px 16px;min-height:88px;color:var(--ink)}
+.mbtn .mi{flex:none;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:#fff}
+.mbtn b{display:block;font-size:20px;font-weight:800}
+.mbtn small{color:var(--soft);font-weight:700;font-size:14px}
+.mbtn .go2{margin-left:auto;color:var(--soft);font-size:22px}
+.mbtn.warn small{color:var(--bad)}
+.chipsrow{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-top:10px}
+.gchip{flex:none;border:2px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font-weight:700;color:var(--ink);white-space:nowrap}
+.gchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .load{display:grid;place-items:center;padding:60px 0;color:var(--soft);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>Dr. Amna</h1><button id="inst" hidden style="background:#ffd23f;color:#1a1400">Install app</button><button id="rf" hidden>Refresh</button></header>
+<header><button id="bk" hidden aria-label="Back" style="font-size:22px;padding:0 12px">←</button><h1 id="ttl">Dr. Amna</h1><button id="inst" hidden style="background:#ffd23f;color:#1a1400">Install app</button><button id="rf" hidden aria-label="Refresh" style="font-size:20px;padding:0 12px">⟳</button></header>
 <p id="insthint" hidden style="color:#fff;max-width:1100px;margin:0 auto;padding:0 16px 10px;font-size:14px">To install: open the browser menu ⋮ and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>
 <main id="app"><div class="load">Loading...</div></main>
 <script>
@@ -77,7 +87,7 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">"
 const norm = s => String(s).trim().toLowerCase().replace(/\s+/g, " ");
 const get = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
 const put = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
-let D = null, sel = "", search = "", cls = "", grp = "", mode = "att", att = null, attSent = null, attOnly = "all", attDouble = false, busy = false, editing = null, showForm = false, target = "parent", sentSet = new Set(), qi = 0;
+let D = null, sel = "", search = "", cls = "", grp = "", mode = "home", stack = [], sendOpen = false, att = null, attSent = null, attOnly = "all", attDouble = false, busy = false, editing = null, showForm = false, target = "parent", sentSet = new Set(), qi = 0;
 const APP_LINK = "https://ahmedbayoumy2023-boop.github.io/science-quiz/";
 const CLASSES = ["Primary 4", "Primary 5", "Primary 6", "Prep 1", "Prep 2", "Prep 3"];
 const DEF_MSG = "Hello {name} 👋\nThis is Dr. Amna's Science Quiz app. Open the link, then tap \"Install\" so it stays on the phone:\n" + APP_LINK + "\n\nأهلاً، ده برنامج كويزات الساينس بتاع د. آمنة. افتح الرابط ودوس Install عشان يفضل على الموبايل.";
@@ -89,21 +99,23 @@ const grpOf = x => x.group || "";
 const grpsOf = x => grpOf(x).split(/\s*[+,،]\s*/).map(g => g.trim()).filter(Boolean);
 const local = n => n && n.startsWith("20") ? "0" + n.slice(2) : n;
 const filt = x => (!cls || x.cls === cls) && (!grp || grpsOf(x).includes(grp));
-function filters() {
-  const all = D.students;
-  const classes = [...new Set(CLASSES.concat(all.map(s => s.cls)).filter(Boolean))];
-  const groups = [...new Set(all.filter(s => !cls || s.cls === cls).flatMap(grpsOf))].sort();
-  return `<div class="tools" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)">
-      <input id="sr" placeholder="Search a name" value="${esc(search)}">
-      <select id="cl"><option value="">All classes</option>${classes.map(c => `<option ${c === cls ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
-      <select id="gp"><option value="">All groups</option>${groups.map(c => `<option ${c === grp ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
-    </div>`;
+/* every class + group time, e.g. "Prep 1 · Sat 4:00 pm" */
+function groupList() {
+  const m = new Map();
+  D.students.forEach(x => { const gs = grpsOf(x); (gs.length ? gs : [""]).forEach(g => { const k = x.cls + "|" + g; if (!m.has(k)) m.set(k, {cls: x.cls, grp: g, n: 0}); m.get(k).n++; }); });
+  return [...m.values()].sort((a, b) => (CLASSES.indexOf(a.cls) - CLASSES.indexOf(b.cls)) || a.grp.localeCompare(b.grp));
+}
+const gLabel = g => [g.cls, g.grp || "no time yet"].filter(Boolean).join(" · ");
+function filters(noSearch) {
+  const gl = groupList();
+  return `${noSearch ? "" : `<input id="sr" placeholder="🔍 Search a name" value="${esc(search)}" style="margin-top:4px">`}
+    ${gl.length > 1 ? `<div class="chipsrow"><button class="gchip ${!cls && !grp ? "on" : ""}" data-g="">All groups</button>${gl.map((g, i) => `<button class="gchip ${g.cls === cls && g.grp === grp ? "on" : ""}" data-g="${i + 1}">${esc(gLabel(g))}</button>`).join("")}</div>` : ""}`;
 }
 function bindFilters() {
   const sr = document.getElementById("sr");
-  sr.oninput = () => { search = sr.value; const pos = sr.selectionStart; draw(); const n = document.getElementById("sr"); n.focus(); n.setSelectionRange(pos, pos); };
-  document.getElementById("cl").onchange = e => { cls = e.target.value; grp = ""; qi = 0; draw(); };
-  document.getElementById("gp").onchange = e => { grp = e.target.value; qi = 0; draw(); };
+  if (sr) sr.oninput = () => { search = sr.value; const pos = sr.selectionStart; draw(); const n = document.getElementById("sr"); n.focus(); n.setSelectionRange(pos, pos); };
+  const gl = groupList();
+  app.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.g - 1]; cls = g ? g.cls : ""; grp = g ? g.grp : ""; qi = 0; draw(); });
 }
 
 function pinScreen(msg) {
@@ -168,10 +180,64 @@ function quizIds() {
   return [...s].sort((a, b) => (Number(b) || 0) - (Number(a) || 0));
 }
 
+/* simple screens: a home menu, and a back arrow (the phone's back button works too) */
+const TITLES = {quizr: "Quiz results", home: "Dr. Amna", groups: "Groups", students: "Students", quiz: "Quizzes", pay: "Payments", att: "Attendance"};
+const bk = document.getElementById("bk"), ttl = document.getElementById("ttl");
+function go(m, opts) {
+  stack.push({mode, cls, grp, sendOpen});
+  mode = m; search = ""; showForm = false; editing = null; attSent = null;
+  if (opts) { if ("cls" in opts) cls = opts.cls; if ("grp" in opts) grp = opts.grp; sendOpen = !!opts.send; } else sendOpen = false;
+  history.pushState({d: stack.length}, "");
+  draw(); window.scrollTo(0, 0);
+}
+function back() {
+  const p = stack.pop();
+  if (!p) return;
+  mode = p.mode; cls = p.cls; grp = p.grp; sendOpen = p.sendOpen; search = ""; showForm = false; editing = null; attSent = null;
+  draw(); window.scrollTo(0, 0);
+}
+addEventListener("popstate", () => { if (stack.length) back(); });
+bk.onclick = () => history.back();
 function draw() {
-  const top = `<div class="tabs modes">${[["att", "Attendance"], ["students", "Students"], ["quiz", "Quiz results"], ["pay", "Payments"]].map(([m, t]) => `<button class="tab ${mode === m ? "on" : ""}" data-m="${m}">${t}</button>`).join("")}</div>`;
-  mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
-  app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; search = ""; draw(); });
+  bk.hidden = mode === "home";
+  if (mode !== "home") document.getElementById("insthint").hidden = true;
+  ttl.textContent = mode === "group" ? gLabel({cls, grp}) : mode === "quizr" ? (D.titles[sel] || "Quiz " + sel) : TITLES[mode] || "Dr. Amna";
+  const top = "";
+  mode === "home" ? drawHome() : mode === "groups" ? drawGroups() : mode === "group" ? drawGroup() : mode === "pay" ? drawPay(top) : mode === "quiz" ? drawQuizList() : mode === "quizr" ? drawQuiz(top) : mode === "att" ? drawAtt(top) : drawStudents(top);
+  app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go, b.dataset.keep ? {cls, grp, send: b.dataset.send} : {cls: "", grp: ""}));
+}
+const mbtn = (go, icon, title, sub, warn, keep, send) => `<button class="mbtn ${warn ? "warn" : ""}" data-go="${go}"${keep ? ' data-keep="1"' : ""}${send ? ' data-send="1"' : ""}><span class="mi">${icon}</span><span><b>${title}</b><small>${sub}</small></span><span class="go2">›</span></button>`;
+function drawHome() {
+  const gl = groupList(), due = D.students.filter(x => payInfo(x).due).length, q = quizIds().length;
+  app.innerHTML = `<div class="menu">
+    ${mbtn("groups", "🕒", "Groups", `${gl.length} group${gl.length === 1 ? "" : "s"} · take attendance here`)}
+    ${mbtn("students", "👥", "Students", `${D.students.length} student${D.students.length === 1 ? "" : "s"} · add, edit, send the app`)}
+    ${mbtn("quiz", "📝", "Quizzes", `${q} quiz${q === 1 ? "" : "zes"} · who solved and who didn't`)}
+    ${mbtn("pay", "💰", "Payments", due ? `${due} must pay now` : "Everyone paid", due)}
+  </div>`;
+}
+function drawQuizList() {
+  const ids = quizIds();
+  app.innerHTML = `<div class="menu">${ids.map(id => { const n = new Set(D.rows.filter(r => r.quiz === id).map(r => norm(r.name))).size;
+    return `<button class="mbtn" data-qi="${esc(id)}"><span class="mi">📝</span><span><b>${esc(D.titles[id] || "Quiz " + id)}</b><small>${n} solved${D.students.length ? ` · ${Math.max(0, D.students.length - n)} not yet` : ""}</small></span><span class="go2">›</span></button>`; }).join("") || `<p class="empty">No quizzes yet.</p>`}</div>`;
+  app.querySelectorAll("[data-qi]").forEach(b => b.onclick = () => { sel = b.dataset.qi; go("quizr", {cls: "", grp: ""}); });
+}
+function drawGroups() {
+  const gl = groupList();
+  app.innerHTML = `<div class="menu">${gl.map((g, i) => { const st = D.students.filter(x => x.cls === g.cls && (g.grp ? grpsOf(x).includes(g.grp) : !grpsOf(x).length)); const due = st.filter(x => payInfo(x).due).length;
+      return `<button class="mbtn" data-gi="${i}"><span class="mi">🕒</span><span><b>${esc(gLabel(g))}</b><small>${g.n} student${g.n === 1 ? "" : "s"}${due ? ` · <span style="color:var(--bad)">${due} must pay</span>` : ""}</small></span><span class="go2">›</span></button>`; }).join("")
+    || `<p class="empty">No groups yet. Add students and choose their day and time.</p>${mbtn("students", "👥", "Students", "Add your students")}`}</div>`;
+  app.querySelectorAll("[data-gi]").forEach(b => b.onclick = () => { const g = gl[+b.dataset.gi]; go("group", {cls: g.cls, grp: g.grp}); });
+}
+function drawGroup() {
+  const st = D.students.filter(filt), due = st.filter(x => payInfo(x).due).length;
+  const last = D.sessions.filter(x => !x.name && x.cls === cls && (!grp || x.group === grp)).map(x => x.t).sort().pop();
+  app.innerHTML = `<div class="menu">
+    ${mbtn("att", "✅", "Take attendance", last ? "Last class: " + new Date(last).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"}) : "No classes recorded yet", false, true)}
+    ${mbtn("students", "👥", "Students", `${st.length} in this group`, false, true)}
+    ${mbtn("pay", "💰", "Payments", due ? `${due} must pay now` : "Everyone paid", due, true)}
+    ${mbtn("students", "📲", "Send the app", "To parents on WhatsApp", false, true, true)}
+  </div>`;
 }
 
 function post(body, done) {
@@ -187,18 +253,19 @@ function post(body, done) {
     .then(d => { if (d === null) return; busy = false; if (!d.ok) throw 0; done(); load(true); })
     .catch(() => { busy = false; const e = document.getElementById("perr"); if (e) e.textContent = "Could not save. Try again."; });
 }
+function payInfo(st) {
+  const pays = D.payments.filter(p => norm(p.name) === norm(st.name));
+  const lastPay = pays.length ? pays[pays.length - 1].t : 0;
+  const gs = grpsOf(st);
+  const n = D.sessions.filter(x => x.t > lastPay && (x.name ? norm(x.name) === norm(st.name) : (!x.cls || !st.cls || x.cls === st.cls) && (!gs.length || !x.group || gs.includes(x.group)))).reduce((a, x) => a + (x.n || 1), 0);
+  return {lastPay, n, count: pays.length, due: !pays.length || n >= 8};
+}
 function drawPay(top) {
   const roster = D.students.length ? D.students : [...new Map(D.payments.map(p => [norm(p.name), {name: p.name, cls: p.cls}])).values()];
   const classes = [...new Set(roster.map(s => s.cls).filter(Boolean))].sort();
   const amount = get("tamount");
   const fmtD = t => t ? new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short"}) : "";
-  const info = st => {
-    const pays = D.payments.filter(p => norm(p.name) === norm(st.name));
-    const lastPay = pays.length ? pays[pays.length - 1].t : 0;
-    const gs = grpsOf(st);
-    const n = D.sessions.filter(x => x.t > lastPay && (x.name ? norm(x.name) === norm(st.name) : (!x.cls || !st.cls || x.cls === st.cls) && (!gs.length || !x.group || gs.includes(x.group)))).reduce((a, x) => a + (x.n || 1), 0);
-    return {lastPay, n, count: pays.length, due: !pays.length || n >= 8};
-  };
+  const info = payInfo;
   let list = roster.filter(filt).filter(x => !search || norm(x.name).includes(norm(search))).map(x => Object.assign({}, x, info(x)));
   list.sort((a, b) => (b.due - a.due) || (b.n - a.n) || a.name.localeCompare(b.name));
   const dueN = list.filter(x => x.due).length;
@@ -211,16 +278,16 @@ function drawPay(top) {
     </div>
     ${filters()}
     <div class="tools">
-      <input id="amt" inputmode="numeric" placeholder="Amount for 8 sessions (EGP)" value="${esc(amount)}">
-      <div style="display:flex;gap:6px"><button class="act" id="sess" style="flex:1">+ Session${grp ? " · " + esc(grp) : cls ? " · " + esc(cls) : ""}</button><button class="act" id="sess2" style="flex:none;background:#14327f">+ Double</button></div>
+      <input id="amt" inputmode="numeric" placeholder="Amount for 8 sessions (EGP)" value="${esc(amount)}" style="grid-column:1/-1">
     </div>
     <p class="err" id="perr"></p>
     ${roster.length ? list.map((x, i) => `<div class="row ${x.due ? "miss" : ""}"><div class="who"><b>${esc(x.name)}</b><small>${esc([x.cls, x.group].filter(Boolean).join(" · "))}${x.cls || x.group ? " · " : ""}${x.count ? "Paid " + fmtD(x.lastPay) + " · " + x.n + " of 8 sessions" : "Not paid yet"}</small></div><button class="ed" data-x="${i}" title="Extra session for this student only">+1</button>${x.due ? `<button class="paybtn" data-i="${i}">Mark paid</button>` : `<span class="chip last">${Math.max(0, 8 - x.n)} left</span>`}</div>`).join("") : `<p class="empty">Add your students first (Students tab above).</p>`}
-    <p class="note">Choose the group, then press "+ Session" after each class ("+ Double" counts 2). "+1" next to a student adds an extra session for that student only (for example a student who came to another group). A student in two groups: write both, like "Sat 4 pm + Tue 6 pm". After 8 sessions the student shows in red as "must pay". Press "Mark paid" when they pay. Everything is saved in the Google Sheet (Payments and Sessions tabs).</p>`;
+    <p class="note">Classes are counted when you save attendance. "+1" next to a student adds an extra class for that student only. After 8 classes the student shows in red as "must pay". Press "Mark paid" when they pay. Everything is saved in the Google Sheet (Payments and Sessions tabs).</p>`;
   bindFilters();
   document.getElementById("amt").onchange = e => put("tamount", e.target.value.trim());
   [["sess", 1], ["sess2", 2]].forEach(([id, n]) => {
     const sb = document.getElementById(id);
+    if (!sb) return;
     sb.onclick = () => {
       if (sb.dataset.sure) { sb.textContent = "Saving..."; post({action: "session", cls, group: grp, n}, () => {}); return; }
       sb.dataset.sure = 1; sb.textContent = n === 2 ? "Confirm 2?" : "Tap again to confirm"; sb.classList.add("sure");
@@ -257,7 +324,6 @@ function drawQuiz(top) {
   const fmt = t => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}); };
 
   app.innerHTML = top + `
-    <div class="tabs">${ids.map(id => `<button class="tab ${id === sel ? "on" : ""}" data-id="${esc(id)}">${esc(D.titles[id] || "Quiz " + id)}</button>`).join("") || `<span class="empty">No quizzes yet.</span>`}</div>
     <div class="stats">
       <div class="stat"><b>${solvedAll.length}</b><small>solved</small></div>
       <div class="stat no"><b>${total ? Math.max(0, D.students.filter(okCls).filter(s => !by.has(norm(s.name))).length) : "–"}</b><small>not yet</small></div>
@@ -285,13 +351,13 @@ function drawAtt(top) {
   if (!att || att.key !== key) att = {key, m: {}};
   const st = x => att.m[norm(x.name)] || (att.m[norm(x.name)] = {present: true, note: ""});
   const absN = roster.filter(x => !st(x).present).length;
-  app.innerHTML = top + filters() + `
+  app.innerHTML = top + filters(true) + `
     <div class="stats">
       <div class="stat"><b>${roster.length - absN}</b><small>present</small></div>
       <div class="stat no"><b>${absN}</b><small>absent</small></div>
       <div class="stat"><b>${roster.length}</b><small>students</small></div>
     </div>
-    ${!grp && !cls ? `<p class="note">Choose the class and the group first, then mark who is absent.</p>` : ""}
+    ${!grp && !cls ? `<p class="note">Choose the group first, then tap the students who are absent.</p>` : ""}
     <p class="err" id="perr"></p>
     ${roster.map((x, i) => { const a = st(x); return `<div class="row" style="flex-wrap:wrap"><div class="who"><b>${esc(x.name)}</b><small>${esc([x.cls, x.group].filter(Boolean).join(" · "))}</small></div>
       <button class="ed" data-n="${i}">${a.note ? "Note ✓" : "Note"}</button>
@@ -299,12 +365,12 @@ function drawAtt(top) {
       ${a.open || a.note ? `<input class="noteIn" data-ni="${i}" placeholder="Note for the parent (optional)" value="${esc(a.note)}">` : ""}</div>`; }).join("") || `<p class="empty">No students in this group yet.</p><button class="act" id="goadd" style="width:100%">+ Add students</button>`}
     ${roster.length ? `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" id="dbl" style="width:auto" ${attDouble ? "checked" : ""}> Double session (counts 2)</label>
     <button class="go" id="save">Save attendance${grp ? " · " + esc(grp) : ""}</button>
-    <p class="note">Saving also counts this session for payments, so you don't need "+ Session". Then you can send each parent a WhatsApp message.</p>` : ""}`;
+    <p class="note">Saving also counts this class for payments. Then you can send each parent a WhatsApp message.</p>` : ""}`;
   bindFilters();
   app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.p]); a.present = !a.present; draw(); });
   app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const a = st(roster[+b.dataset.n]); a.open = true; draw(); const n = app.querySelector(`[data-ni="${b.dataset.n}"]`); n && n.focus(); });
   app.querySelectorAll("[data-ni]").forEach(n => n.oninput = () => { st(roster[+n.dataset.ni]).note = n.value; });
-  const ga = document.getElementById("goadd"); if (ga) ga.onclick = () => { mode = "students"; showForm = true; editing = null; draw(); };
+  const ga = document.getElementById("goadd"); if (ga) ga.onclick = () => { go("students", {cls, grp}); showForm = true; draw(); };
   const db = document.getElementById("dbl"); if (db) db.onchange = () => attDouble = db.checked;
   const sv = document.getElementById("save");
   if (sv) sv.onclick = () => {
@@ -329,11 +395,11 @@ function drawAttSend(top) {
       ${nx ? `<p class="note" style="white-space:pre-line;direction:rtl;text-align:right;background:#fff;border-radius:12px;padding:10px">${esc(attMsg(nx))}</p>` : ""}
       <p class="note">Each tap opens WhatsApp with the message ready. Press Send there, come back, and tap again.${attSent.list.length - all.length ? ` ${attSent.list.length - all.length} without a parent number.` : ""}</p>` : `<p class="empty">No parent numbers. Add them in the Students tab.</p>`}
     </div>
-    <button class="go" id="fin" style="background:#eef1f8">Finish</button>`;
+    <button class="go" id="fin" style="background:#eef1f8">Done</button>`;
   app.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { attOnly = b.dataset.o; attSent.i = 0; draw(); });
   const nb = document.getElementById("next");
   if (nb) nb.onclick = () => { const x = q[attSent.i]; if (!x) return; window.open(`https://wa.me/${intl(x.parent)}?text=${encodeURIComponent(attMsg(x))}`, "_blank"); attSent.i++; draw(); };
-  document.getElementById("fin").onclick = () => { attSent = null; draw(); };
+  document.getElementById("fin").onclick = () => { attSent = null; history.back(); };
 }
 
 /* group = weekly day + time, e.g. "Sat 4:00 pm" */
@@ -374,7 +440,8 @@ function drawStudents(top) {
     </form>` : ""}
     <p class="err" id="perr"></p>
     ${filters()}
-    <div class="send">
+    ${sendOpen ? "" : `<button class="act" id="opensend" style="width:100%;margin-top:12px;background:#25d366">📲 Send the app on WhatsApp</button>`}
+    <div class="send" ${sendOpen ? "" : "hidden"}>
       <h3 style="margin-top:0">Send the app on WhatsApp</h3>
       <div class="tabs">${[["parent", "Parents"], ["student", "Students"], ["both", "Both"]].map(([t, l]) => `<button class="tab ${target === t ? "on" : ""}" data-t="${t}">${l}</button>`).join("")}</div>
       ${queue.length ? `<button class="big" id="next" ${nx ? "" : "disabled"}>${nx ? `Send to ${esc(nx.x.name)} (${qi + 1} of ${queue.length})` : `Done ✓ sent to all ${queue.length}`}</button>
@@ -390,6 +457,7 @@ function drawStudents(top) {
     <p class="note">Students who open the app by themselves are added here too. You can also edit the list in the Google Sheet (Students tab).</p>`;
   bindFilters();
   const open = (n, name) => { sentSet.add(n); window.open(waUrl(n, name), "_blank"); };
+  const os = document.getElementById("opensend"); if (os) os.onclick = () => { sendOpen = true; draw(); };
   document.getElementById("add").onclick = () => { showForm = !showForm; editing = null; draw(); };
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { target = b.dataset.t; qi = 0; draw(); });
   const nb = document.getElementById("next");
@@ -428,7 +496,7 @@ let ie = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); ie = e; ih.hidden = true; ib.hidden = false; });
 addEventListener("appinstalled", () => { ib.hidden = true; ih.hidden = true; });
 ib.onclick = async () => { if (!ie) return; ie.prompt(); try { await ie.userChoice; } catch (e) {} ie = null; ib.hidden = true; };
-if (!standalone) setTimeout(() => { if (!ie) ih.hidden = false; }, 2500);
+if (!standalone) setTimeout(() => { if (!ie && mode === "home") ih.hidden = false; }, 2500);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(() => {});
 }
 </script>
