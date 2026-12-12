@@ -26,8 +26,8 @@ main{flex:1;display:flex;flex-direction:column;background:var(--card);border-rad
 @media(min-width:700px){body{padding:16px}header{padding:12px 16px}header svg{width:40px;height:40px}header h1{font-size:20px}.timer,.timer svg{width:62px;height:62px}.opt{min-height:64px;padding:14px}header{max-width:1100px;width:100%;margin:0 auto}main{max-width:1100px;width:100%;margin:0 auto;border-radius:24px;padding:32px}}
 h2{font-size:30px;line-height:1.1;font-weight:800;margin-bottom:6px}
 label{display:block;font-weight:700;margin:18px 0 6px}
-input{width:100%;font:inherit;font-size:18px;padding:14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
-input:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{width:100%;font:inherit;font-size:18px;padding:14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
 .go{width:100%;margin-top:22px;background:var(--acc);color:#1a1400;font-size:20px;font-weight:800}
 .go:disabled{opacity:.5}
@@ -147,6 +147,19 @@ function showInstall() {
 }
 
 /* ---------- student name (asked once) ---------- */
+const CLASSES = ["Primary 4", "Primary 5", "Primary 6", "Prep 1", "Prep 2", "Prep 3"];
+/* Adds the student to the Students tab (Dr. Amna's list) once per phone. */
+let regBusy = "";
+function register() {
+  const me = store.get("student", null);
+  if (!me || !me.name) return;
+  const key = me.name + "|" + me.cls;
+  if (store.get("reg", "") === key || regBusy === key) return;
+  regBusy = key;
+  fetch(API, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify({action: "register", name: me.name, cls: me.cls})})
+    .then(r => r.json()).then(d => { if (d.ok) store.set("reg", key); }).catch(() => {}).finally(() => regBusy = "");
+}
 /* If the Students tab has names, the student picks theirs; otherwise they type it. */
 function askName(next) {
   view = "name";
@@ -162,11 +175,11 @@ function pickName(list, next) {
   app.innerHTML = `
     <div class="wrap">
       <h2>Welcome!</h2>
-      <p style="color:var(--soft)">Find your name and tap it. You only do this once.</p>
+      <p style="color:var(--soft)">Find your name and tap it. New student? Tap the button under the list.</p>
       <label for="sr">Search your name</label>
       <input id="sr" placeholder="Type the first letters..." autocomplete="off">
       <div class="names" id="nl"></div>
-      <button class="link" id="other">My name is not in the list</button>
+      <button class="link" id="other">I am a new student / my name is not here</button>
     </div>`;
   const nl = document.getElementById("nl"), sr = document.getElementById("sr");
   const draw = () => {
@@ -190,15 +203,21 @@ function typeName(next) {
         <label for="nm">Your full name</label>
         <input id="nm" autocomplete="name" required placeholder="e.g. Mohamed Ahmed Ali" value="${esc(me.name)}">
         <label for="cl">Class</label>
-        <input id="cl" placeholder="e.g. Primary 4" value="${esc(me.cls)}">
-        <button class="go" id="gobtn" ${me.name.length >= 3 ? "" : "disabled"}>Continue</button>
+        <select id="cl" required>
+          <option value="">Choose your class</option>
+          ${CLASSES.map(c => `<option ${c === me.cls ? "selected" : ""}>${c}</option>`).join("")}
+        </select>
+        <button class="go" id="gobtn" disabled>Continue</button>
       </form>
     </div>`;
-  const nm = document.getElementById("nm"), btn = document.getElementById("gobtn");
-  nm.addEventListener("input", () => btn.disabled = nm.value.trim().length < 3);
+  const nm = document.getElementById("nm"), cl = document.getElementById("cl"), btn = document.getElementById("gobtn");
+  const check = () => btn.disabled = nm.value.trim().length < 3 || !cl.value;
+  nm.addEventListener("input", check); cl.addEventListener("change", check); check();
   document.getElementById("f").addEventListener("submit", e => {
     e.preventDefault();
-    store.set("student", {name: nm.value.trim(), cls: document.getElementById("cl").value.trim()});
+    store.set("student", {name: nm.value.trim().replace(/\s+/g, " "), cls: cl.value});
+    store.set("reg", "");
+    register();
     next();
   });
 }
@@ -207,6 +226,7 @@ function typeName(next) {
 function home() {
   const me = store.get("student", null);
   if (!me || !me.name) return askName(home);
+  register();
   view = "home";
   titleEl.textContent = "Science Quiz";
   if (!app.querySelector(".cards")) loading();
