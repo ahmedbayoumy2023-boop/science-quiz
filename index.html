@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2350e6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Science Quiz - Dr. Amna</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<style>
+:root{--bg:#2350e6;--card:#fff;--ink:#0f1b3d;--soft:#5a6688;--acc:#ffd23f;--ok:#17a34a;--bad:#e5383b;--line:#dfe5f5}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+header{display:flex;align-items:center;gap:10px;color:#fff;padding:12px 16px}
+header svg{flex:none;width:40px;height:40px}
+header h1{font-size:20px;line-height:1.15;font-weight:800}
+header p{opacity:.85;font-size:14px}
+main{flex:1;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;padding:20px 16px 24px}
+@media(min-width:700px){body{padding:16px}header{max-width:1100px;width:100%;margin:0 auto}main{max-width:1100px;width:100%;margin:0 auto;border-radius:24px;padding:32px}}
+h2{font-size:30px;line-height:1.1;font-weight:800;margin-bottom:6px}
+label{display:block;font-weight:700;margin:18px 0 6px}
+input{width:100%;font:inherit;font-size:18px;padding:14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+input:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.go{width:100%;margin-top:22px;background:var(--acc);color:#1a1400;font-size:20px;font-weight:800}
+.go:disabled{opacity:.5}
+.rules{list-style:none;padding:0;margin-top:18px;display:grid;gap:8px;color:var(--soft);font-size:15px}
+.rules li::before{content:"●";color:var(--bg);margin-right:8px}
+.wrap{max-width:640px;width:100%;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.count{font-weight:700;color:var(--soft)}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-bottom:18px}
+.bar i{display:block;height:100%;background:var(--bg)}
+.timer{position:relative;width:62px;height:62px;flex:none}
+.timer svg{transform:rotate(-90deg)}
+.timer b{position:absolute;inset:0;display:grid;place-items:center;font-size:24px}
+.timer.low b{color:var(--bad)}
+#ring{transition:stroke-dashoffset .25s linear}
+.q{font-size:clamp(22px,5.5vw,38px);line-height:1.3;font-weight:800;margin:6px 0 20px}
+.opts{display:grid;gap:12px;flex:1;align-content:start}
+@media(min-width:700px){.opts{grid-template-columns:1fr 1fr;gap:16px}}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;padding:14px;min-height:64px;background:#fff;color:var(--ink);border:2px solid var(--line);font-size:clamp(18px,4.6vw,26px);font-weight:600}
+.opt span{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-weight:800;font-size:18px}
+.opt:active:not(:disabled){transform:scale(.98)}
+.opt.ok{border-color:var(--ok);background:#e3f6ea}.opt.ok span{background:var(--ok);color:#fff}
+.opt.bad{border-color:var(--bad);background:#fde6e6}.opt.bad span{background:var(--bad);color:#fff}
+.msg{min-height:30px;margin-top:14px;font-weight:800;font-size:20px;text-align:center}
+.center{text-align:center}
+.big{font-size:clamp(80px,22vw,140px);line-height:1;font-weight:800;color:var(--bg);margin:14px 0 6px}
+.wa{display:block;width:100%;margin-top:16px;background:#25d366;color:#04210f;font-size:19px;font-weight:800;text-decoration:none;line-height:56px;border-radius:16px}
+.again{width:100%;margin-top:10px;background:#fff;border:2px solid var(--line);color:var(--ink);font-weight:700}
+.list{list-style:none;padding:0;margin-top:20px;display:grid;gap:8px;text-align:left}
+@media(min-width:700px){.list{grid-template-columns:1fr 1fr}}
+.list li{padding:10px 12px;border-radius:12px;border:2px solid var(--line);font-size:15px}
+.list li.w{border-color:#f3b4b5}
+.list small{display:block;color:var(--soft)}
+.load{flex:1;display:grid;place-items:center;color:var(--soft);font-weight:700}
+.spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--bg);border-radius:50%;animation:s 0.8s linear infinite;margin:0 auto 12px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:3s!important}}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 6h16v4h-3v16l15 24a6 6 0 0 1-5 9H17a6 6 0 0 1-5-9l15-24V10h-3z" fill="#fff"/><path d="M19 42h26l5 8a3 3 0 0 1-3 4H17a3 3 0 0 1-3-4z" fill="#ffd23f"/><circle cx="28" cy="47" r="2.5" fill="#2350e6"/><circle cx="36" cy="44" r="1.8" fill="#2350e6"/></svg>
+<div><h1 id="title">Science Quiz</h1><p>with Dr. Amna</p></div>
+</header>
+<main id="app"><div class="load"><div><div class="spin"></div>Loading the quiz...</div></div></main>
+<script>
+{
+/* Google Apps Script web app (questions + results live in the Google Sheet) */
+const API = "https://script.google.com/macros/s/AKfycbwlafrjFb9HK3rjS4k-xZIUMFm_1suStHmXbsnUAozZDnWq2A0QwcoNNAYOpfRFJILT/exec";
+const QUIZ_ID = (new URLSearchParams(location.search).get("quiz") || "1").trim();
+
+let CONFIG = {title: "Science Quiz", seconds: 20, doctorPhone: ""};
+let QUESTIONS = [];
+let st = {};
+const L = ["A","B","C","D","E"];
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function start() {
+  app.innerHTML = `
+    <div class="wrap">
+      <h2>Ready?</h2>
+      <p style="color:var(--soft)">${QUESTIONS.length} multiple choice questions</p>
+      <form id="f">
+        <label for="nm">Your full name</label>
+        <input id="nm" autocomplete="name" required placeholder="e.g. Mohamed Ahmed Ali">
+        <label for="cl">Class</label>
+        <input id="cl" placeholder="e.g. Primary 4">
+        <button class="go" id="gobtn" disabled>Start the quiz</button>
+      </form>
+      <ul class="rules">
+        <li>You have ${CONFIG.seconds} seconds for each question</li>
+        <li>If time runs out, the answer counts as wrong</li>
+        <li>You cannot go back to a previous question</li>
+      </ul>
+    </div>`;
+  const nm = document.getElementById("nm"), btn = document.getElementById("gobtn");
+  nm.addEventListener("input", () => btn.disabled = nm.value.trim().length < 3);
+  document.getElementById("f").addEventListener("submit", e => {
+    e.preventDefault();
+    st = {
+      name: nm.value.trim(), cls: document.getElementById("cl").value.trim(),
+      qs: shuffle(QUESTIONS).map(x => ({q: x.q, o: shuffle(x.c.map(t => ({t, ok: t === x.a})))})),
+      i: 0, score: 0, log: []
+    };
+    ask();
+  });
+}
+
+function ask() {
+  const n = st.qs.length, cur = st.qs[st.i], R = 27, C = 2 * Math.PI * R;
+  app.innerHTML = `
+    <div class="top">
+      <span class="count">Question ${st.i + 1} of ${n}</span>
+      <div class="timer" id="tm"><svg width="62" height="62" viewBox="0 0 62 62"><circle cx="31" cy="31" r="${R}" fill="none" stroke="var(--line)" stroke-width="6"/><circle id="ring" cx="31" cy="31" r="${R}" fill="none" stroke="var(--acc)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><b id="sec">${CONFIG.seconds}</b></div>
+    </div>
+    <div class="bar"><i style="width:${st.i / n * 100}%"></i></div>
+    <p class="q">${esc(cur.q)}</p>
+    <div class="opts">${cur.o.map((o, k) => `<button class="opt" data-k="${k}"><span>${L[k]}</span>${esc(o.t)}</button>`).join("")}</div>
+    <p class="msg" id="msg"></p>`;
+  const ring = document.getElementById("ring"), sec = document.getElementById("sec"), tm = document.getElementById("tm");
+  const end = Date.now() + CONFIG.seconds * 1000;
+  let done = false;
+  const tick = () => {
+    if (done) return;
+    const left = Math.max(0, end - Date.now());
+    sec.textContent = Math.ceil(left / 1000);
+    ring.style.strokeDashoffset = C * (1 - left / (CONFIG.seconds * 1000));
+    tm.classList.toggle("low", left <= 5000);
+    if (left <= 0) answer(-1);
+  };
+  const answer = k => {
+    if (done) return; done = true;
+    clearInterval(st.iv);
+    const btns = app.querySelectorAll(".opt"), right = cur.o.findIndex(o => o.ok), ok = k === right;
+    btns.forEach(b => b.disabled = true);
+    if (right >= 0) btns[right].classList.add("ok");
+    if (k >= 0 && !ok) btns[k].classList.add("bad");
+    if (ok) st.score++;
+    st.log.push({q: cur.q, chosen: k >= 0 ? cur.o[k].t : null, right: right >= 0 ? cur.o[right].t : "", ok});
+    const m = document.getElementById("msg");
+    m.textContent = ok ? "Correct! 👏" : (k < 0 ? "Time is up!" : "Wrong answer");
+    m.style.color = ok ? "var(--ok)" : "var(--bad)";
+    setTimeout(() => { st.i++; st.i < n ? ask() : finish(); }, 800);
+  };
+  app.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => answer(+b.dataset.k)));
+  clearInterval(st.iv);
+  tick();
+  st.iv = setInterval(tick, 250);
+  window.scrollTo(0, 0);
+}
+
+function finish() {
+  const n = st.qs.length, pct = Math.round(st.score / n * 100);
+  const praise = pct >= 90 ? "Excellent! Well done" : pct >= 75 ? "Very good, keep it up" : pct >= 50 ? "Good, revise a little more" : "Study again and try harder";
+  const text = `Name: ${st.name}${st.cls ? "\nClass: " + st.cls : ""}\n${CONFIG.title}\nScore: ${st.score} / ${n} (${pct}%)`;
+  const wa = "https://wa.me/" + CONFIG.doctorPhone.replace(/\D/g, "") + "?text=" + encodeURIComponent(text);
+  app.innerHTML = `
+    <div class="wrap center">
+      <h2>${esc(st.name)}</h2>
+      <p class="big">${st.score}/${n}</p>
+      <p style="font-size:20px;font-weight:700">${pct}% · ${praise}</p>
+      <p id="saved" style="margin-top:12px;color:var(--soft)">Saving your score...</p>
+      ${CONFIG.doctorPhone ? `<a class="wa" href="${wa}">Send my score to Dr. Amna on WhatsApp</a>` : ""}
+    </div>
+    <ul class="list">${st.log.map(l => `<li class="${l.ok ? "" : "w"}">${l.ok ? "✔" : "✘"} ${esc(l.q)}<small>${l.ok ? "" : "Your answer: " + esc(l.chosen ?? "no answer") + " · "}Correct: ${esc(l.right)}</small></li>`).join("")}</ul>`;
+  const res = {quiz: QUIZ_ID, name: st.name, cls: st.cls, score: st.score, total: n, log: st.log.map(l => ({q: l.q, chosen: l.chosen, ok: l.ok}))};
+  const el = document.getElementById("saved");
+  const send = () => {
+    el.textContent = "Saving your score..."; el.style.color = "var(--soft)";
+    fetch(API, {method: "POST", body: JSON.stringify(res)})
+      .then(r => r.json()).then(d => { if (!d.ok) throw 0; el.textContent = "Your score was sent to Dr. Amna ✔"; el.style.color = "var(--ok)"; })
+      .catch(() => {
+        el.textContent = "Could not save. Check your internet and try again."; el.style.color = "var(--bad)";
+        const r = document.createElement("button"); r.className = "again"; r.textContent = "Retry sending";
+        r.onclick = () => { r.remove(); send(); }; el.after(r);
+      });
+  };
+  send();
+}
+
+function load() {
+  fetch(`${API}?api=quiz&quiz=${encodeURIComponent(QUIZ_ID)}`)
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById("title").textContent = d.title;
+      document.title = d.title;
+      if (d.closed) { app.innerHTML = `<div class="wrap"><h2>Quiz closed</h2><p>This quiz is not open now. Ask Dr. Amna.</p></div>`; return; }
+      if (!d.questions || !d.questions.length) { app.innerHTML = `<div class="wrap"><h2>No questions yet</h2><p>Quiz ${esc(QUIZ_ID)} has no questions.</p></div>`; return; }
+      CONFIG = {title: d.title, seconds: d.seconds || 20, doctorPhone: d.phone || ""};
+      QUESTIONS = d.questions;
+      start();
+    })
+    .catch(() => {
+      app.innerHTML = `<div class="wrap center"><h2>No connection</h2><p>Check your internet.</p><button class="go" id="rl">Try again</button></div>`;
+      document.getElementById("rl").onclick = () => { app.innerHTML = `<div class="load"><div><div class="spin"></div>Loading the quiz...</div></div>`; load(); };
+    });
+}
+load();
+}
+</script>
+</body>
+</html>
