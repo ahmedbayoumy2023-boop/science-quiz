@@ -86,6 +86,14 @@ const app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+/* full screen like an app: hides the address bar and status bar (Android browsers) */
+function goFull() {
+  const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (!rq || document.fullscreenElement || matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches) return;
+  try { const p = rq.call(d, {navigationUI: "hide"}); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+document.addEventListener("fullscreenchange", () => setTimeout(() => { if (app.querySelector(".q")) fit(); }, 300));
+
 function start() {
   app.innerHTML = `
     <div class="wrap">
@@ -108,6 +116,7 @@ function start() {
   nm.addEventListener("input", () => btn.disabled = nm.value.trim().length < 3);
   document.getElementById("f").addEventListener("submit", e => {
     e.preventDefault();
+    goFull();
     st = {
       name: nm.value.trim(), cls: document.getElementById("cl").value.trim(),
       qs: shuffle(QUESTIONS).map(x => ({q: x.q, o: shuffle(x.c.map(t => ({t, ok: t === x.a})))})),
